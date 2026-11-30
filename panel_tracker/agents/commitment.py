@@ -1,0 +1,190 @@
+"""Specialist 2 - Supplier Commitment and Technical Compliance.
+
+Records what the supplier committed to build and when it promised to ship,
+checks the promise against the PO's required-on-site dates and the release
+status, and compares the proposed ratings with the specification attribute by
+attribute, citing both documents.
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from datetime import date, timedelta
+from typing import Literal
+
+from pydantic import BaseModel
+
+from .. import llm
+from ..schema import AgentResult, CommitmentStatus as CS, ComplianceStatus as CP, StageState
+from . import approval
+from .common import (TRANSIT_DAYS, Cite, Project, extract_po, finding, finish, known_panels, line_cites, load,
+                     new_result, resolve, serve)
+
+AGENT = "commitment"
+ATTRS = ("voltage", "aic_ka", "enclosure", "bus", "listing")
+
+
+class Requirement(BaseModel):
+    attribute: Literal["voltage", "aic_ka", "enclosure", "bus", "listing"]
+    min_number: float | None  # for ratings stated as "not less than"
+    text: str | None  # short value, e.g. "copper", "NEMA 1"
+    cite: Cite
+
+
+class SpecExtract(BaseModel):
+    requirements: list[Requirement]
+    notes: str | None
+
+
+class AckRow(BaseModel):
+    panel_tag: str
+    promised_ship_date: str | None  # YYYY-MM-DD
+    voltage: str | None
+    aic_ka: float | None
+    enclosure: str | None
+    bus: str | None
+    listing: str | None
+    cite: Cite
+
+
+class Condition(BaseModel):
+    text: str
+    cite: Cite
+
+
+class AckExtract(BaseModel):
+    rows: list[AckRow]
+    conditions: list[Condition]
+    notes: str | None
+
+
+def _norm(s: str) -> str:
+    return re.sub(r"[^a-z0-9/]+", " ", s.lower()).strip()
+
+
+def compare(req: Requirement, proposed) -> str:
+    if proposed is None:
+        return CP.MISSING.value
+    if req.min_number is not None:
+        return CP.COMPLIES.value if float(proposed) >= req.min_number else CP.DEVIATES.value
+    if req.text is None:
+        return CP.UNCERTAIN.value
+    a, b = _norm(req.text), _norm(str(proposed))
+    return CP.COMPLIES.value if a in b or b in a else CP.DEVIATES.value
+
+
+def analyze(project_dir: str, upstream: AgentResult | None = None, as_of: str | None = None) -> AgentResult:
+    p = load(project_dir)
+    po = extract_po(p)
+    r = new_result(AGENT, p, po)
+    r.merge_upstream(upstream)
+    if any(st.release is None for st in r.panels.values()):
+        up = approval.analyze(project_dir, None, as_of)
+        r.merge_upstream(up)
+        for k in ("model_calls", "tokens_in", "tokens_out", "cache_read_tokens", "cost_usd", "latency_ms"):
+            setattr(p.stats, k, getattr(p.stats, k) + getattr(up.run_stats, k))
+    po_lines = known_panels(po, p)
+
+    spec = llm.extract(SpecExtract, "Extract the required ratings for the equipment: system voltage, short-circuit "
+                       "(AIC) rating in kA as min_number, enclosure type, bus material (text, e.g. 'copper'), and "
+                       "listing standard. Quote the sentence for each.", p.of("specification"), p.stats) \
+        if p.of("specification") else None
+    ack = llm.extract(AckExtract, "Extract each panel the supplier confirms it will build: tag as written, promised "
+                      "ship date (YYYY-MM-DD) and the proposed voltage, AIC rating in kA (number), enclosure, bus "
+                      "material and listing. Also list any conditions or exclusions attached to the dates. Quote "
+                      "each row and condition.", p.of("order_acknowledgement"), p.stats) \
+        if p.of("order_acknowledgement") else AckExtract(rows=[], conditions=[], notes="no acknowledgement")
+    if ack is None:
+        r.unresolved.append("Could not read the supplier acknowledgement.")
+        return finish(r, p)
+    reqs = [q for q in (spec.requirements if spec else []) if p.cite(q.cite).verified]
+    if not reqs:
+        r.unresolved.append("No verifiable specification requirements; technical compliance not checked.")
+    cond_cites = [p.cite(c.cite) for c in ack.conditions]
+
+    rows: dict[str, AckRow] = {}
+    for row in ack.rows:
+        pid, _ = resolve(row.panel_tag, list(r.panels))
+        if pid is None:
+            r.unresolved.append(f"Acknowledgement lists {row.panel_tag!r}, which is not on the PO.")
+        elif p.cite(row.cite).verified:
+            rows[pid] = row
+
+    for pid, st in r.panels.items():
+        row = rows.get(pid)
+        released = st.release is not None and st.release.status == "RELEASABLE"
+        if row is None:
+            st.commitment = StageState(status=CS.NOT_COMMITTED.value, confidence=0.9)
+            if released:
+                r.findings.append(finding(AGENT, pid, "commitment", CS.NOT_COMMITTED.value,
+                                          f"{pid} is released but the supplier has not acknowledged it.",
+                                          [p.cite(po_lines[pid].cite)] + st.release.citations, role="buyer",
+                                          question=f"Ask the supplier to confirm a ship date for {pid}.", force_human=True))
+            continue
+        row_cite = p.cite(row.cite)
+        line = po_lines[pid]
+        if not released:
+            f = finding(AGENT, pid, "commitment", CS.COMMITTED_NOT_RELEASED.value,
+                        f"Supplier confirms building {pid}, but it is not released for manufacture "
+                        f"({st.release.status if st.release else 'release unknown'}).",
+                        [row_cite] + (st.release.citations if st.release else []), role="buyer",
+                        question=f"Tell the supplier to stop work on {pid} until it is released.", force_human=True)
+        else:
+            try:
+                ship, need = date.fromisoformat(row.promised_ship_date), date.fromisoformat(line.required_on_site)
+            except (TypeError, ValueError):
+                ship = need = None
+            if ship is None:
+                f = finding(AGENT, pid, "commitment", CS.UNCERTAIN.value, f"No readable ship date or required date for {pid}.",
+                            [row_cite], base_conf=0.4, role="buyer", question=f"Confirm the promised ship date for {pid}.")
+            elif ship + timedelta(days=TRANSIT_DAYS) > need:
+                late = (ship + timedelta(days=TRANSIT_DAYS) - need).days
+                f = finding(AGENT, pid, "commitment", CS.AT_RISK.value,
+                            f"{pid} promised to ship {ship}; with {TRANSIT_DAYS} days transit it lands {late} day(s) "
+                            f"after the required-on-site date {need}.",
+                            [row_cite] + line_cites(po, p, pid) + cond_cites, role="buyer",
+                            question=f"Ask the supplier to pull in {pid} or approve expediting.", force_human=True)
+            else:
+                f = finding(AGENT, pid, "commitment", CS.ON_TRACK.value,
+                            f"{pid} promised to ship {ship}, ahead of the required-on-site date {need}.",
+                            [row_cite] + line_cites(po, p, pid))
+        r.findings.append(f)
+        st.commitment = StageState(status=f.status, citations=f.citations, confidence=f.confidence,
+                                   detail={"promised_ship_date": row.promised_ship_date,
+                                           "conditions": [c.text for c in ack.conditions]})
+
+        if not reqs:
+            continue
+        results = {}
+        for q in reqs:
+            status = compare(q, getattr(row, q.attribute))
+            results[q.attribute] = status
+            if status != CP.COMPLIES.value:
+                want = f"at least {q.min_number:g} kA" if q.min_number is not None else q.text
+                r.findings.append(finding(
+                    AGENT, pid, f"compliance:{q.attribute}", status,
+                    f"{pid} {q.attribute}: spec requires {want}; supplier proposes {getattr(row, q.attribute)}.",
+                    [p.cite(q.cite), row_cite], role="engineer",
+                    question=f"Accept or reject the {q.attribute} deviation on {pid}?", force_human=True))
+        overall = (CP.DEVIATES if CP.DEVIATES.value in results.values() else
+                   CP.MISSING if CP.MISSING.value in results.values() else CP.COMPLIES).value
+        st.compliance = StageState(status=overall, confidence=0.9 if overall == CP.COMPLIES.value else 0.95,
+                                   detail={"attributes": results,
+                                           "deviations": sorted(a for a, s in results.items() if s == CP.DEVIATES.value)},
+                                   citations=[row_cite])
+    return finish(r, p)
+
+
+def main() -> None:
+    if len(sys.argv) > 1:
+        from .common import cli
+        return cli(analyze, sys.argv[1:])
+    serve("panel-tracker-commitment",
+          "Supplier Commitment and Technical Compliance specialist: what the supplier committed to and when, whether "
+          "that meets the required-on-site dates and release status, and attribute-by-attribute compliance with the "
+          "spec (COMPLIES / DEVIATES / MISSING), citing both documents.", analyze)
+
+
+if __name__ == "__main__":
+    main()
