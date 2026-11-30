@@ -1,12 +1,190 @@
 # Panel Tracker: specialist agents for data center equipment orders
 
-Kaya AI Grand Challenge, Track 03 (Vertical Agents). Work in progress; see `docs/plans/build-plan.md`.
+**Kaya AI Grand Challenge, Track 03: Vertical Agents (Amber sub-agents)**
 
-Four MCP servers follow each electrical panel from design approval to invoice review:
+On a data center job, electrical panels sit on the critical path, and the facts about each one are scattered across four places: the submittal log, the supplier's acknowledgement, the site delivery receipts and the invoices. Panel Tracker is a suite of four specialists that Amber can call. Together they follow every panel from design approval to invoice review, and turn the result into a to-do list: who must do what, by when, and how much money is on hold. Every answer cites the file, page and exact quote it came from.
 
-1. **Approval and Release**: which panels can be released for manufacture, and the missing approval for each held panel.
-2. **Supplier Commitment and Technical Compliance**: what the supplier committed to, and where the proposal deviates from the approved requirements.
-3. **Site Receiving**: which shipped panels have a signed site receipt.
-4. **PO and Invoice Reconciliation**: invoice lines checked against the PO, the billing clause and the receipts.
+| Specialist | Answers | Output per panel |
+|---|---|---|
+| **1. Approval & Release** | Can the buyer release it for manufacture? Which approval is missing? By when must it be released to arrive on time? | `RELEASABLE` · `ON_HOLD` · `NOT_SUBMITTED`, the missing approvals, release-by date, days of slack |
+| **2. Supplier Commitment & Compliance** | What did the supplier promise and when? Does that meet the need date? Does the proposal meet the spec? | `ON_TRACK` · `AT_RISK` · `COMMITTED_NOT_RELEASED` · `NOT_COMMITTED`; per attribute `COMPLIES` · `DEVIATES` · `MISSING` |
+| **3. Site Receiving** | Which shipped panels (and split-shipment sections) were signed for at site? Photos and scans included. | `RECEIVED` · `RECEIVED_WITH_EXCEPTION` · `PARTIALLY_RECEIVED` · `SHIPPED_NOT_RECEIVED` · `NOT_SHIPPED` |
+| **4. PO & Invoice Reconciliation** | Is each invoice line allowed by the PO (as amended), its billing clause and the receipts? | `APPROVE` · `HOLD` · `REJECT` with `BILLED_BEFORE_ALLOWED`, `DUPLICATE`, `PRICE_MISMATCH`, `QTY_MISMATCH`, `OVER_PO_TOTAL` |
+| **Action list** | What should the team do today? | Ranked actions: overdue releases, then money on hold, then upcoming deadlines |
 
-Setup, models, cost and latency, and evaluation results will be documented here.
+Each specialist works on its own (Amber can call just the one a step needs), and each one's output can be passed to the next as `upstream`.
+
+---
+
+## Quick start
+
+Requires [uv](https://docs.astral.sh/uv/) (`curl -LsSf https://astral.sh/uv/install.sh | sh`) and a free Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey).
+
+```bash
+git clone https://github.com/b25mt1045-bit/kaya-panel-tracker.git && cd kaya-panel-tracker
+```
+```bash
+uv sync && cp .env.example .env    # then paste your key after GEMINI_API_KEY= in .env
+```
+```bash
+uv run python -m panel_tracker.pipeline data/projects/alpha --as-of 2026-12-30
+```
+
+The last command runs all four specialists on the demo project and prints the per-panel table and the action list:
+
+```
+Action list: 10 item(s), USD 26,500 on hold, most urgent first:
+ 1. (buyer) P-09 [overdue]: Obtain Engineer of Record approval and Owner approval for P-09 now; it is already late.
+ ...
+ 5. (site_receiver) P-04 [today]: Did every section of P-04 (serials SN-007004) arrive on site? If so, sign for it. USD 26,500 is on hold until this is resolved.
+ 6. (buyer) P-10 [by 2026-12-31, 1d]: Chase the supplier for the P-10 shop drawing submittal; it must be released by 2026-12-31.
+```
+
+To run on your own documents, put the PDFs, CSV/XLSX logs and photos for one PO in a folder and pass that folder instead. `--as-of` sets "today" for deadline maths (default: today).
+
+## Use it from Amber or Claude Desktop (MCP)
+
+One combined server exposes everything:
+
+```bash
+uv run panel-tracker
+```
+
+| Tool | What it does |
+|---|---|
+| `action_list(project_dir, as_of?)` | Ranked to-do list with owners, due dates, money on hold, and citations |
+| `run_all(project_dir, as_of?)` | All four specialists in order; full per-panel state |
+| `approval_release`, `supplier_commitment`, `site_receiving`, `invoice_reconciliation` | One specialist; each takes optional `upstream` (another specialist's result) and `as_of` |
+| `panel_status(project_dir, panel_id)` | One panel, any ID spelling (`P-04`, `P04`, `Panel 4`) |
+| `explain(project_dir, finding_id)` | The full evidence behind one finding |
+
+Each specialist is also its own standalone server: `panel-tracker-approval`, `panel-tracker-commitment`, `panel-tracker-receiving` and `panel-tracker-invoice`, each with `analyze`, `panel_status` and `explain`.
+
+For Claude Desktop, copy the `panel-tracker` entry from [`claude_desktop_config.example.json`](claude_desktop_config.example.json) into `~/Library/Application Support/Claude/claude_desktop_config.json`, set the absolute path and your key, and restart Desktop.
+
+Errors come back as `{"error": "..."}` the calling agent can read, never as a stack trace.
+
+## What an answer looks like
+
+Every finding is structured JSON with sources, a confidence score, and a named person when one must decide (shortened):
+
+```json
+{
+  "id": "invoice:INV-1001:P-04",
+  "status": "BILLED_BEFORE_ALLOWED",
+  "reason": "P-04: the PO allows billing only after a signed site receipt, and P-04 is SHIPPED_NOT_RECEIVED.",
+  "citations": [
+    {"file": "purchase_order.pdf", "page": 2, "quote": "Supplier may invoice each panel only upon signed receipt of that panel at site.", "verified": true},
+    {"file": "advance_shipping_notice.pdf", "page": 1, "quote": "P-04 | SN-007004 | 2026-12-05", "verified": true}
+  ],
+  "confidence": 0.95,
+  "needs_human": true,
+  "human_role": "site_receiver",
+  "question_for_human": "Please verify whether P-04 has been delivered before this charge is approved.",
+  "suggested_action": "HOLD this line"
+}
+```
+
+All four specialists share one schema ([`panel_tracker/schema.py`](panel_tracker/schema.py)): `AgentResult` → `panels` (per-panel state for each stage) and `findings` (each with `citations`, `confidence`, `needs_human`, `human_role`), plus `unresolved` (what the agent declined to guess) and `run_stats` (models, calls, tokens, cost, time).
+
+## How it earns trust
+
+- **The model reads; code decides.** The language model only extracts facts from documents, and each fact must come with its file, page and a verbatim quote. Release rules, matching, compliance checks, billing conditions and deadlines are plain, tested Python.
+- **Every quote is checked.** Before a fact is used, the quote must actually appear on the cited page of the cited file. If it doesn't, the fact is dropped and the question goes to a person. Invented sources can't get through.
+- **Calibrated confidence and handoff.** 0.85 or above is a final answer. 0.60 to 0.85 gives the answer but asks a named person to confirm. Below 0.60 the status becomes `UNCERTAIN` and a person decides. Text read from a photo or scan is capped at 0.80.
+- **It abstains instead of guessing.** If a document can't be read (or the model is unavailable), the agent says what it couldn't check, in `unresolved`, and makes no claim about it.
+- **Nothing is built in.** No vendors, panels or answers are hard-coded; IDs are matched by normalised key (`P-04` = `P04` = `Panel 4` = `PNL-004`), and ranges like "P-01 thru P-04" are expanded in code.
+
+## Models, cost and speed
+
+| | Default | Notes |
+|---|---|---|
+| Provider | Google Gemini API, free tier | `PANEL_TRACKER_PROVIDER=anthropic` switches to Claude (`uv sync --extra claude`; Sonnet 5.5 / Haiku 5.5) |
+| Extraction and vision | `gemini-3.5-flash`, thinking level low | Falls back to `gemini-3.6-flash`, then `gemini-3.1-flash-lite`, when a model's free quota is used up |
+| Calls per project | about 8 | Document routing, PO, change orders, submittal log, lead times, spec, acknowledgement, shipping and receipts, invoices, plus one per scanned page |
+| Tokens per project | about 9.5k in, 11k out | Mean over the 6 holdout projects |
+| Cost per project | **$0 on the free tier** | On Claude Sonnet 5.5, those tokens are about $0.13 (estimate; the Claude path is not live-tested yet) |
+| Time per project | 30 to 60 s | Measured on the free tier, including rate-limit waits; repeat runs are instant (answers are cached by document text) |
+
+Free-tier quotas are small: a full evaluation can use up a model's daily quota, after which the fallback models take over.
+
+## Evaluation
+
+```bash
+uv run python eval/run_eval.py --split holdout
+```
+
+The harness compares every agent answer with each project's ground truth and reports accuracy per check, citation validity, abstentions, **confident wrong answers** (wrong and not sent to a person) and calibration. Holdout projects use different wording, panel-ID style (`PNL-001`), clause phrasing and column names from the dev projects, and are never used for tuning.
+
+| Run | Checks correct | Citations verified | Confident wrong |
+|---|---|---|---|
+| Holdout, 6 projects, live Gemini | 386 / 386 | 549 / 549 | 0 |
+| Alpha (demo project), live Gemini | 72 / 72 | 70 / 70 | 0 |
+| Dev, 6 projects, rules only (model stubbed) | 393 / 393 | 469 / 469 | 0 |
+
+Measured 2026-11-30. The project timelines were later made fully consistent (nothing dated after "today"), which changed dates but not any expected status; the latest report is in [`eval/report_holdout.md`](eval/report_holdout.md).
+
+Tests (no API key needed) cover the ID matching, citation verifier, schema chaining and the whole pipeline against ground truth with a stand-in for the model:
+
+```bash
+uv run pytest
+```
+
+## Data
+
+All projects are **synthetic**, generated by [`data/generator/generate.py`](data/generator/generate.py), and no client data is used. Companies and people are fictional. Spec wording follows public conventions: the CSI MasterFormat section number for panelboards (26 24 16), NEMA enclosure types and the UL 67 panelboard listing. The ratings are illustrative and are not from any real project.
+
+Each project is one PO for 8 to 14 panelboards with:
+- the PO and terms
+- a specification section
+- a submittal log (CSV or XLSX)
+- the supplier's acknowledgement with lead times
+- a shipping notice, delivery receipts and invoices
+
+Projects deliberately include real-job mess:
+- transmittals covering several panels
+- revisions that supersede earlier ones
+- split shipments with a missing section
+- phone photos and image-only scanned PDFs of receipts
+- change orders that revise a price or a need date
+- duplicate charges and price drift
+
+`labels.json` in each project holds the ground truth, written by the generator and never read by the agents.
+
+```bash
+uv run python data/generator/generate.py    # regenerates data/projects (byte-for-byte reproducible)
+```
+
+`data/projects/alpha` is the brief's story: 12 panels ordered, P-01 to P-04 released and shipped, P-01 to P-03 signed for, P-04 invoiced anyway.
+
+## Repository layout
+
+```
+panel_tracker/
+  agents/approval.py, commitment.py, receiving.py, invoice.py   the four specialists (each also a standalone MCP server)
+  agents/common.py      shared loading, document routing, PO + change orders, findings, server factory
+  schema.py             shared data format
+  citations.py          quote verifier
+  ids.py                panel ID matching and range expansion
+  confidence.py         thresholds and handoff
+  docs.py, llm.py       document loading (PDF/CSV/XLSX/images, scans) and the model client
+  actions.py            action list
+  pipeline.py           runs the four in order (CLI)
+  server.py             combined MCP server
+data/generator/         synthetic project generator
+data/projects/          alpha (demo), eval_dev_*, eval_holdout_*
+eval/run_eval.py        evaluation harness and reports
+tests/                  unit and end-to-end tests
+docs/                   build plan, strategy, demo script
+```
+
+## Limitations
+
+- Accuracy is measured on synthetic projects. Real documents will be messier, and when the agents can't verify something they abstain rather than guess.
+- The delivery deadline maths assumes 7 days of transit from factory to site (`TRANSIT_DAYS`); a carrier estimate would replace it.
+- The free Gemini tier is slow under load and has small daily quotas.
+- The Claude provider path is implemented but has not been run live.
+
+## Team
+
+_Names and affiliations: to be added before submission._
