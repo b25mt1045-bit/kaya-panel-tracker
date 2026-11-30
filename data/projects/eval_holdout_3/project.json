@@ -1,0 +1,7 @@
+{
+  "name": "eval_holdout_3",
+  "as_of": "2027-01-07",
+  "description": "Held-out project: different wording and IDs, never used for tuning",
+  "po_number": "4500-EVAL-HOLDOUT-3-ELEC",
+  "supplier": "Northwind Electrical Mfg."
+}

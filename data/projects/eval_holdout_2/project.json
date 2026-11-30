@@ -1,0 +1,7 @@
+{
+  "name": "eval_holdout_2",
+  "as_of": "2026-12-28",
+  "description": "Held-out project: different wording and IDs, never used for tuning",
+  "po_number": "4500-EVAL-HOLDOUT-2-ELEC",
+  "supplier": "Halden Panel Works"
+}

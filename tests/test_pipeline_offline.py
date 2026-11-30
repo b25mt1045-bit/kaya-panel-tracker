@@ -221,3 +221,26 @@ def test_markdown_and_dashboard_views():
     assert d["money_on_hold"] == 26500 and len(d["panels"]) == 12
     assert all(fid in d["findings"] for a in d["actions"] for fid in a["findings"])  # every card opens its evidence
     json.dumps(d)  # the UI payload must serialise
+
+
+def test_server_tools_by_project_name(monkeypatch):
+    """Call every server tool the way a chat would: project by name, no path, no date."""
+    import asyncio
+
+    from mcp.server.mcpserver import MCPServer
+    from panel_tracker import server
+
+    monkeypatch.setattr(server, "PROJECTS_DIR", PROJECTS)
+    box = {}
+    monkeypatch.setattr(MCPServer, "run", lambda self, *a, **k: box.setdefault("s", self))
+    server.main()
+    call = lambda name, args: asyncio.run(box["s"].call_tool(name, args))
+    for name, args in [("list_projects", {}), ("dashboard", {"project_dir": "alpha"}),
+                       ("action_list", {"project_dir": "Alpha"}), ("run_all", {"project_dir": "alpha"}),
+                       ("panel_status", {"project_dir": "alpha", "panel_id": "panel 4"}),
+                       ("explain", {"project_dir": "alpha", "finding_id": "P-04"}),
+                       ("invoice_reconciliation", {"project_dir": "alpha"})]:
+        r = call(name, args)
+        assert not r.is_error, (name, r.content[0].text)
+    assert call("dashboard", {"project_dir": "alpha"}).structured_content["as_of"] == "2026-12-30"  # from project.json
+    assert call("action_list", {"project_dir": "nope"}).is_error  # unknown name: readable error, no crash

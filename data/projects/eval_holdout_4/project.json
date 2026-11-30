@@ -1,0 +1,7 @@
+{
+  "name": "eval_holdout_4",
+  "as_of": "2027-01-03",
+  "description": "Held-out project: different wording and IDs, never used for tuning",
+  "po_number": "4500-EVAL-HOLDOUT-4-ELEC",
+  "supplier": "Corvane Power Systems"
+}

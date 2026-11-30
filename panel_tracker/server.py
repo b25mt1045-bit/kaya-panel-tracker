@@ -9,6 +9,8 @@ MCP Apps (e.g. Claude Desktop); elsewhere it falls back to the Markdown action l
 
 from __future__ import annotations
 
+import json
+import os
 from pathlib import Path
 
 from mcp_types import CallToolResult, TextContent
@@ -23,11 +25,28 @@ UI_URI = "ui://panel-tracker/dashboard.html"
 _last: dict[str, AgentResult] = {}
 
 
-def _check(project_dir: str, as_of: str | None) -> str:
-    if not Path(project_dir).is_dir():
-        raise ValueError(f"project_dir is not a directory: {project_dir}")
+PROJECTS_DIR = Path(os.getenv("PANEL_TRACKER_PROJECTS_DIR", Path(__file__).resolve().parents[1] / "data" / "projects"))
+
+
+def _projects() -> dict[str, Path]:
+    return {d.name.lower(): d for d in sorted(PROJECTS_DIR.iterdir()) if d.is_dir()} if PROJECTS_DIR.is_dir() else {}
+
+
+def _resolve(project: str, as_of: str | None) -> tuple[str, str | None]:
+    """A project name (e.g. 'alpha') or a folder path -> (folder, as_of).
+
+    When `as_of` isn't given, a project.json in the folder may supply the date the project is set on;
+    otherwise deadlines are computed from today."""
+    p = Path(project).expanduser()
+    if not p.is_dir():
+        p = _projects().get(project.strip().lower().replace(" ", "_").replace("-", "_"))
+        if p is None:
+            raise ValueError(f"No project called {project!r}. Known projects: {', '.join(_projects()) or 'none'}; "
+                             "or pass the path of a folder with the PO documents.")
+    if as_of is None and (p / "project.json").exists():
+        as_of = json.loads((p / "project.json").read_text()).get("as_of")
     as_of_date(as_of)  # validates YYYY-MM-DD
-    return str(Path(project_dir).resolve())
+    return str(p.resolve()), as_of
 
 
 def _reply(markdown: str, data: dict) -> CallToolResult:
@@ -44,18 +63,18 @@ def _safe(fn) -> CallToolResult:
 
 
 def _specialist(agent, project_dir, upstream, as_of) -> CallToolResult:
-    key = _check(project_dir, as_of)
+    key, as_of = _resolve(project_dir, as_of)
     res = agent.analyze(key, AgentResult.model_validate(upstream) if upstream else None, as_of)
     log_run(res, "analyze", {"project_dir": project_dir, "as_of": as_of, "upstream": bool(upstream)})
     return _reply(render.result_md(res), res.model_dump(mode="json"))
 
 
-def _full(project_dir: str, as_of: str | None) -> AgentResult:
-    key = _check(project_dir, as_of)
+def _full(project_dir: str, as_of: str | None) -> tuple[AgentResult, str | None]:
+    key, as_of = _resolve(project_dir, as_of)
     res = pipeline.run(key, as_of)
     _last[key] = res
     log_run(res, "run_all", {"project_dir": project_dir, "as_of": as_of})
-    return res
+    return res, as_of
 
 
 def dashboard_data(res: AgentResult, todo: list[actions.Action], as_of: str | None) -> dict:
@@ -100,9 +119,9 @@ def main() -> None:
         status, and the cited evidence behind each finding. Best answer to 'show me the project' or
         'what should we do today'. Falls back to the Markdown action list where UI isn't supported."""
         def go():
-            res = _full(project_dir, as_of)
+            res, day = _full(project_dir, as_of)
             todo = actions.build(res)
-            return _reply(render.actions_md(todo, res.project_id, as_of), dashboard_data(res, todo, as_of))
+            return _reply(render.actions_md(todo, res.project_id, day), dashboard_data(res, todo, day))
         return _safe(go)
 
     server = MCPServer(
@@ -110,6 +129,8 @@ def main() -> None:
         extensions=[apps],
         instructions=(
             "Specialist agents for data center electrical panel procurement, from design approval to invoice. "
+            "Projects are named (e.g. 'alpha'); call list_projects to see them, and pass the name as project_dir "
+            "(a folder path also works). The as_of date defaults to the date the project is set on. "
             "For an overview or 'what should we do today', call dashboard (interactive) or action_list. Use run_all "
             "for every panel's status, the four specialist tools for one step, panel_status for one panel and "
             "explain for the evidence behind a finding. Each tool's text reply is already formatted Markdown: show "
@@ -117,6 +138,21 @@ def main() -> None:
             "Every finding cites file, page and a verbatim quote, carries a confidence score, and names who must "
             "decide when the agent is not sure. Pass as_of=YYYY-MM-DD to fix 'today' for deadlines."),
     )
+
+    @server.tool()
+    def list_projects() -> CallToolResult:
+        """The projects available by name (each is one PO's folder of documents), with the date each is set on."""
+        def go():
+            rows = []
+            for name, d in _projects().items():
+                meta = json.loads((d / "project.json").read_text()) if (d / "project.json").exists() else {}
+                rows.append({"name": d.name, "as_of": meta.get("as_of"), "description": meta.get("description"),
+                             "files": sum(1 for f in d.iterdir() if f.is_file() and f.name not in ("labels.json", "project.json"))})
+            md = ["### Projects", "", "| Project | As of | Files | About |", "|---|---|---|---|"]
+            md += [f"| **{r['name']}** | {r['as_of'] or 'today'} | {r['files']} | {r['description'] or ''} |" for r in rows]
+            md.append("\nAsk for a project by name, e.g. \"show me the dashboard for alpha\".")
+            return _reply("\n".join(md), {"projects": rows})
+        return _safe(go)
 
     @server.tool()
     def approval_release(project_dir: str, upstream: dict | None = None, as_of: str | None = None) -> CallToolResult:
@@ -145,7 +181,7 @@ def main() -> None:
     def run_all(project_dir: str, as_of: str | None = None) -> CallToolResult:
         """Run all four specialists in order, each feeding the next: every panel's status across all stages."""
         def go():
-            res = _full(project_dir, as_of)
+            res, _ = _full(project_dir, as_of)
             return _reply(render.panels_md(res), res.model_dump(mode="json"))
         return _safe(go)
 
@@ -154,9 +190,9 @@ def main() -> None:
         """Prioritised to-do list: who must do what, by when, and how much money is on hold. Overdue releases
         first, then money on hold, then upcoming deadlines. Each action cites its evidence."""
         def go():
-            res = _full(project_dir, as_of)
+            res, day = _full(project_dir, as_of)
             todo = actions.build(res)
-            return _reply(render.actions_md(todo, res.project_id, as_of),
+            return _reply(render.actions_md(todo, res.project_id, day),
                           {"actions": [a.model_dump(mode="json") for a in todo],
                            "money_on_hold": sum(a.money_on_hold or 0 for a in todo)})
         return _safe(go)
@@ -165,8 +201,8 @@ def main() -> None:
     def panel_status(project_dir: str, panel_id: str, as_of: str | None = None) -> CallToolResult:
         """Everything known about one panel (any ID spelling, e.g. P-04, P04, Panel 4) with its cited findings."""
         def go():
-            key = _check(project_dir, as_of)
-            res = _last.get(key) or _full(project_dir, as_of)
+            key, day = _resolve(project_dir, as_of)
+            res = _last.get(key) or _full(key, day)[0]
             pid, _ = resolve(panel_id, list(res.panels))
             if pid is None:
                 raise ValueError(f"Panel {panel_id!r} is not on the purchase order. Known: {', '.join(res.panels)}")
@@ -180,8 +216,8 @@ def main() -> None:
         """The evidence behind one finding: reason, cited quotes with file and page, confidence, who decides.
         `finding_id` can also be a panel ID, to explain every finding on that panel."""
         def go():
-            key = _check(project_dir, as_of)
-            res = _last.get(key) or _full(project_dir, as_of)
+            key, day = _resolve(project_dir, as_of)
+            res = _last.get(key) or _full(key, day)[0]
             fs = [f for f in res.findings if f.id == finding_id]
             if not fs:  # convenience: a panel ID explains all its findings
                 pid, _ = resolve(finding_id, list(res.panels))

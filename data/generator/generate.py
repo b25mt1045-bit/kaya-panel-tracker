@@ -493,6 +493,12 @@ def write_project(s: dict) -> Path:
     if image_text:
         lab["image_text"] = image_text  # offline-test transcript stand-in; agents never read labels.json
     (d / "labels.json").write_text(json.dumps(lab, indent=2))
+    about = ("Demo: the brief's story, 12 panelboards, P-04 billed before it arrived" if s["name"] == "alpha" else
+             "Held-out project: different wording and IDs, never used for tuning" if s["split"] == "holdout" else
+             "Development project")
+    # not a document: agents don't read it; it only names the project and the date it is set on
+    (d / "project.json").write_text(json.dumps({"name": s["name"], "as_of": s["as_of"].isoformat(), "description": about,
+                                               "po_number": s["po_number"], "supplier": s["supplier"]}, indent=2))
     return d
 
 
