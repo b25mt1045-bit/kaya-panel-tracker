@@ -125,6 +125,8 @@ def analyze(project_dir: str, upstream: AgentResult | None = None, as_of: str | 
             status = flags[0]
             decision = PD.REJECT if BS.DUPLICATE in flags else PD.HOLD
             reason = f"{pid}: " + "; ".join(reasons) + "."
+        if question is None and decision != PD.APPROVE:  # AP gets a plain instruction, not just a code
+            question = f"{decision.value.capitalize()} the {pid} charge on invoice {ln.invoice_number}: {'; '.join(reasons)}."
         f = finding(AGENT, pid, f"line:{fid}", status.value, reason, cits,
                     base_conf=0.95 if allowed is not None else 0.55, role=role, question=question,
                     action=f"{decision.value} this line", force_human=decision != PD.APPROVE)
