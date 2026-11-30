@@ -154,6 +154,6 @@
     "image_receipt": "PNL-009"
   },
   "image_text": {
-    "delivery_receipt_PNL-009_photo.png": "SITE DELIVERY RECEIPT\nPO 4500-EVAL-HOLDOUT-4-ELEC\nItem: PNL-009  Serial: SN-004009  Qty: 1\nExceptions: crate damaged on arrival, door panel dented. Accepted subject to inspection.\nReceived by: M. Costa (Site Receiver)  Date: 2027-02-25\nSignature: [signature]"
+    "delivery_receipt_PNL-009_scan.pdf": "SITE DELIVERY RECEIPT\nPO 4500-EVAL-HOLDOUT-4-ELEC\nItem: PNL-009  Serial: SN-004009  Qty: 1\nExceptions: crate damaged on arrival, door panel dented. Accepted subject to inspection.\nReceived by: M. Costa (Site Receiver)  Date: 2027-02-25\nSignature: [signature]"
   }
 }

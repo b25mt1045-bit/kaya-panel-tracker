@@ -192,20 +192,37 @@ TRANSCRIBE = ("Transcribe all text in this document image exactly as written, li
               "where a signature line is empty. Write [illegible] for anything you cannot read. Do not add anything else.")
 
 
-def transcribe_image(doc: Document, stats: RunStats) -> Document:
-    """Fill ``doc.pages`` for a scanned image/photo with a verbatim transcription.
-
-    Citations into images are then verified against this transcript; because the
-    transcript itself came from a model, agents lower confidence for these sources.
-    """
-    if doc.kind != "image" or doc.pages:
-        return doc
-    data = doc.path.read_bytes()
-    ext = doc.path.suffix.lower().lstrip(".")
-    mime = "image/jpeg" if ext in ("jpg", "jpeg") else f"image/{ext}"
+def _transcribe(data: bytes, mime: str, stats: RunStats) -> str | None:
     payload = {"provider": PROVIDER, "transcribe": hashlib.sha256(data).hexdigest(), "model": EXTRACT_MODEL}
     t = _cached_call(payload, _Transcript, lambda: _safe(
         stats, lambda: _call(EXTRACT_MODEL, None, [(data, mime), TRANSCRIBE], _Transcript, stats)))
-    if t is not None:
-        doc.pages, doc.transcribed = [t.text], True
+    return t.text if t is not None else None
+
+
+def transcribe_image(doc: Document, stats: RunStats) -> Document:
+    """Give scanned pages text: photos/images, and PDF pages with no text layer (real scans).
+
+    Citations into these pages are verified against the transcript; because the
+    transcript itself came from a model, agents lower confidence for these sources.
+    A page that can't be transcribed stays empty, so nothing on it can be cited.
+    """
+    if doc.kind == "image" and not doc.pages:
+        ext = doc.path.suffix.lower().lstrip(".")
+        text = _transcribe(doc.path.read_bytes(), "image/jpeg" if ext in ("jpg", "jpeg") else f"image/{ext}", stats)
+        if text is not None:
+            doc.pages, doc.transcribed = [text], True
+    elif doc.kind == "pdf" and any(len(p.strip()) < 20 for p in doc.pages):
+        import io
+
+        import pdfplumber
+
+        with pdfplumber.open(doc.path) as pdf:
+            for i, page in enumerate(pdf.pages):
+                if len(doc.pages[i].strip()) >= 20:
+                    continue
+                buf = io.BytesIO()
+                page.to_image(resolution=150).original.save(buf, "PNG")
+                text = _transcribe(buf.getvalue(), "image/png", stats)
+                if text is not None:
+                    doc.pages[i], doc.transcribed = text, True
     return doc

@@ -18,9 +18,10 @@ import argparse
 import csv
 import json
 import random
+import re
 import shutil
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from reportlab.lib.pagesizes import letter
@@ -245,7 +246,7 @@ def labels(s: dict) -> dict:
 # ---------------- documents ----------------
 
 def pdf(path: Path, pages: list[list[str]]) -> None:
-    c = canvas.Canvas(str(path), pagesize=letter)
+    c = canvas.Canvas(str(path), pagesize=letter, invariant=1)  # byte-stable output
     for lines in pages:
         y = 750
         for ln in lines:
@@ -282,6 +283,20 @@ def photo(path: Path, lines: list[str], signed: bool, seed: int) -> str:
     img = img.rotate(rng.uniform(-2.5, 2.5), expand=True, fillcolor=(80, 80, 80))
     img.save(path)
     return "\n".join(ln.lstrip("# ") for ln in lines) + ("\nSignature: [signature]" if signed else "\nSignature: [blank signature]")
+
+
+def _pin_zip_times(path: Path) -> None:
+    """xlsx is a zip whose entries carry the save time; pin them so regeneration is byte-stable."""
+    import zipfile
+
+    with zipfile.ZipFile(path) as z:
+        items = [(i, z.read(i.filename)) for i in z.infolist()]
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        for info, data in items:
+            info.date_time = (2026, 1, 1, 0, 0, 0)
+            if info.filename == "docProps/core.xml":  # openpyxl stamps "modified" at save time
+                data = re.sub(rb"(<dcterms:modified[^>]*>)[^<]*", rb"\g<1>2026-01-01T00:00:00Z", data)
+            z.writestr(info, data)
 
 
 def _log_rows(s: dict) -> list[list]:
@@ -359,10 +374,12 @@ def write_project(s: dict) -> Path:
         wb = openpyxl.Workbook()
         ws = wb.active
         ws.title = "Submittals"
+        wb.properties.created = wb.properties.modified = datetime(2026, 1, 1)  # byte-stable output
         ws.append(t["log_cols"])
         for r in rows:
             ws.append(r)
         wb.save(d / "submittal_log.xlsx")
+        _pin_zip_times(d / "submittal_log.xlsx")
     else:
         with (d / "submittal_log.csv").open("w", newline="") as f:
             w = csv.writer(f)
@@ -403,9 +420,20 @@ def write_project(s: dict) -> Path:
                     f"Item: {p.pid}{sec}  Serial: {serial(p, i if n > 1 else None)}  Qty: 1", exc]
             stem = f"delivery_receipt_{p.pid}" + (f"_s{i}" if n > 1 else "")
             if mess["image_receipt"] == p.pid:
-                name = f"{stem}_photo.png"
-                image_text[name] = photo(d / name, head + [f"Received by: {s['receiver']} (Site Receiver)  Date: {rd}"],
-                                         st != "unsigned", s["seed"])
+                body = head + [f"Received by: {s['receiver']} (Site Receiver)  Date: {rd}"]
+                # separate RNG so the choice doesn't reshuffle the rest of the project
+                if random.Random(s["seed"] + 1).random() < .5:  # scanner output: image-only PDF, no text layer
+                    tmp = d / f"_{stem}.png"
+                    text = photo(tmp, body, st != "unsigned", s["seed"])
+                    name = f"{stem}_scan.pdf"
+                    c = canvas.Canvas(str(d / name), pagesize=letter, invariant=1)
+                    c.drawImage(str(tmp), 40, 360, width=530, height=300)
+                    c.save()
+                    tmp.unlink()
+                else:
+                    name = f"{stem}_photo.png"
+                    text = photo(d / name, body, st != "unsigned", s["seed"])
+                image_text[name] = text
             else:
                 sig = t["unsigned"] if st == "unsigned" else t["signed"].format(name=s["receiver"], d=rd)
                 pdf(d / f"{stem}.pdf", [head + ["", sig]])

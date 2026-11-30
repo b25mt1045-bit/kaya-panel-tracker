@@ -149,8 +149,9 @@ def fake_extract(M, instruction, docs, stats, model=None):
 
 
 def fake_transcribe(doc, stats):
-    """Photos: use the generator's reference transcript instead of a vision call."""
-    if doc.kind == "image" and not doc.pages:
+    """Photos and text-less scanned PDFs: use the generator's reference transcript instead of a vision call."""
+    scanned = doc.kind == "image" and not doc.pages or doc.kind == "pdf" and not "".join(doc.pages).strip()
+    if scanned:
         text = json.loads((doc.path.parent / "labels.json").read_text())["image_text"][doc.path.name]
         doc.pages, doc.transcribed = [text], True
     return doc
@@ -190,3 +191,16 @@ def test_alpha_p04_story():
     p04 = next(f for f in res.findings if f.agent == "invoice" and f.panel_id == "P-04")
     assert p04.status == "BILLED_BEFORE_ALLOWED" and p04.human_role == "site_receiver"
     assert "upon signed receipt" in " ".join(c.quote for c in p04.citations)  # billing clause is cited
+
+
+def test_alpha_action_list_order_and_merge():
+    from panel_tracker import actions
+
+    labels = json.loads((PROJECTS / "alpha" / "labels.json").read_text())
+    todo = actions.build(pipeline.run(str(PROJECTS / "alpha"), labels["as_of"]))
+    keys = [(a.days_left, a.money_on_hold) for a in todo]
+    overdue = [d for d, _ in keys if d is not None and d < 0]
+    assert keys[:len(overdue)] == sorted(keys[:len(overdue)])  # overdue first, most overdue on top
+    p04 = [a for a in todo if a.panel_id == "P-04" and a.role == "site_receiver"]
+    assert len(p04) == 1 and p04[0].money_on_hold == 26500 and p04[0].due == "now"  # merged, money shown
+    assert all(a.citations for a in todo)  # every action carries its evidence
