@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-10-06",
+  "as_of": "2027-01-03",
   "panels": {
     "PNL-001": {
       "release": "ON_HOLD",
@@ -10,8 +10,8 @@
       "commitment": "COMMITTED_NOT_RELEASED",
       "deviations": [],
       "receipt": "NOT_SHIPPED",
-      "release_by": "2026-11-26",
-      "slack_days": 51
+      "release_by": "2027-03-02",
+      "slack_days": 58
     },
     "PNL-002": {
       "release": "RELEASABLE",
@@ -36,8 +36,8 @@
       "commitment": "NOT_COMMITTED",
       "deviations": [],
       "receipt": "NOT_SHIPPED",
-      "release_by": "2026-11-02",
-      "slack_days": 27
+      "release_by": "2026-12-09",
+      "slack_days": -25
     },
     "PNL-005": {
       "release": "RELEASABLE",
@@ -54,8 +54,8 @@
       "commitment": "NOT_COMMITTED",
       "deviations": [],
       "receipt": "NOT_SHIPPED",
-      "release_by": "2026-09-27",
-      "slack_days": -9
+      "release_by": "2026-11-09",
+      "slack_days": -55
     },
     "PNL-007": {
       "release": "ON_HOLD",
@@ -65,8 +65,8 @@
       "commitment": "NOT_COMMITTED",
       "deviations": [],
       "receipt": "NOT_SHIPPED",
-      "release_by": "2026-08-21",
-      "slack_days": -46
+      "release_by": "2027-01-30",
+      "slack_days": 27
     },
     "PNL-008": {
       "release": "RELEASABLE",
@@ -101,8 +101,8 @@
       "commitment": "NOT_COMMITTED",
       "deviations": [],
       "receipt": "NOT_SHIPPED",
-      "release_by": "2026-12-09",
-      "slack_days": 64
+      "release_by": "2026-11-27",
+      "slack_days": -37
     }
   },
   "invoice_lines": [
@@ -154,6 +154,6 @@
     "image_receipt": "PNL-009"
   },
   "image_text": {
-    "delivery_receipt_PNL-009_scan.pdf": "SITE DELIVERY RECEIPT\nPO 4500-EVAL-HOLDOUT-4-ELEC\nItem: PNL-009  Serial: SN-004009  Qty: 1\nExceptions: crate damaged on arrival, door panel dented. Accepted subject to inspection.\nReceived by: M. Costa (Site Receiver)  Date: 2027-02-25\nSignature: [signature]"
+    "delivery_receipt_PNL-009_scan.pdf": "SITE DELIVERY RECEIPT\nPO 4500-EVAL-HOLDOUT-4-ELEC\nItem: PNL-009  Serial: SN-004009  Qty: 1\nExceptions: crate damaged on arrival, door panel dented. Accepted subject to inspection.\nReceived by: M. Costa (Site Receiver)  Date: 2026-12-13\nSignature: [signature]"
   }
 }

@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-09-26",
+  "as_of": "2026-12-24",
   "panels": {
     "P-01": {
       "release": "RELEASABLE",
@@ -24,8 +24,8 @@
       "commitment": "NOT_COMMITTED",
       "deviations": [],
       "receipt": "NOT_SHIPPED",
-      "release_by": "2026-10-06",
-      "slack_days": 10
+      "release_by": "2026-11-27",
+      "slack_days": -27
     },
     "P-04": {
       "release": "ON_HOLD",
@@ -36,8 +36,8 @@
       "commitment": "NOT_COMMITTED",
       "deviations": [],
       "receipt": "NOT_SHIPPED",
-      "release_by": "2026-10-30",
-      "slack_days": 34
+      "release_by": "2027-02-19",
+      "slack_days": 57
     },
     "P-05": {
       "release": "RELEASABLE",
@@ -55,8 +55,8 @@
       "commitment": "NOT_COMMITTED",
       "deviations": [],
       "receipt": "NOT_SHIPPED",
-      "release_by": "2026-10-17",
-      "slack_days": 21
+      "release_by": "2026-10-01",
+      "slack_days": -84
     },
     "P-07": {
       "release": "RELEASABLE",
@@ -74,8 +74,8 @@
       "commitment": "NOT_COMMITTED",
       "deviations": [],
       "receipt": "NOT_SHIPPED",
-      "release_by": "2026-11-27",
-      "slack_days": 62
+      "release_by": "2026-12-27",
+      "slack_days": 3
     },
     "P-09": {
       "release": "NOT_SUBMITTED",
@@ -86,8 +86,8 @@
       "commitment": "NOT_COMMITTED",
       "deviations": [],
       "receipt": "NOT_SHIPPED",
-      "release_by": "2026-11-10",
-      "slack_days": 45
+      "release_by": "2026-11-01",
+      "slack_days": -53
     },
     "P-10": {
       "release": "RELEASABLE",
@@ -165,6 +165,6 @@
     "image_receipt": "P-05"
   },
   "image_text": {
-    "delivery_receipt_P-05_photo.png": "SITE DELIVERY RECEIPT\nPO 4500-EVAL-DEV-2-ELEC\nItem: P-05  Serial: SN-102005  Qty: 1\nExceptions: none\nReceived by: A. Banerjee (Site Receiver)  Date: 2027-01-05\nSignature: [signature]"
+    "delivery_receipt_P-05_photo.png": "SITE DELIVERY RECEIPT\nPO 4500-EVAL-DEV-2-ELEC\nItem: P-05  Serial: SN-102005  Qty: 1\nExceptions: none\nReceived by: A. Banerjee (Site Receiver)  Date: 2026-12-12\nSignature: [signature]"
   }
 }

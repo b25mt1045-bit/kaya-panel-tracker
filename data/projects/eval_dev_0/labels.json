@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-09-26",
+  "as_of": "2026-12-24",
   "panels": {
     "P-01": {
       "release": "NOT_SUBMITTED",
@@ -10,8 +10,8 @@
       "commitment": "NOT_COMMITTED",
       "deviations": [],
       "receipt": "NOT_SHIPPED",
-      "release_by": "2026-11-03",
-      "slack_days": 38
+      "release_by": "2026-12-04",
+      "slack_days": -20
     },
     "P-02": {
       "release": "RELEASABLE",
@@ -28,8 +28,8 @@
       "commitment": "NOT_COMMITTED",
       "deviations": [],
       "receipt": "NOT_SHIPPED",
-      "release_by": "2026-11-01",
-      "slack_days": 36
+      "release_by": "2027-02-24",
+      "slack_days": 62
     },
     "P-04": {
       "release": "RELEASABLE",
@@ -47,8 +47,8 @@
       "commitment": "NOT_COMMITTED",
       "deviations": [],
       "receipt": "NOT_SHIPPED",
-      "release_by": "2026-10-11",
-      "slack_days": 15
+      "release_by": "2026-12-24",
+      "slack_days": 0
     },
     "P-06": {
       "release": "RELEASABLE",
@@ -66,8 +66,8 @@
       "commitment": "NOT_COMMITTED",
       "deviations": [],
       "receipt": "NOT_SHIPPED",
-      "release_by": "2026-09-19",
-      "slack_days": -7
+      "release_by": "2026-11-15",
+      "slack_days": -39
     },
     "P-08": {
       "release": "RELEASABLE",
@@ -93,13 +93,13 @@
       "commitment": "NOT_COMMITTED",
       "deviations": [],
       "receipt": "NOT_SHIPPED",
-      "release_by": "2026-10-09",
+      "release_by": "2027-01-06",
       "slack_days": 13
     },
     "P-11": {
       "release": "RELEASABLE",
       "missing_approvals": [],
-      "commitment": "AT_RISK",
+      "commitment": "ON_TRACK",
       "deviations": [],
       "receipt": "RECEIVED"
     }
@@ -145,10 +145,6 @@
       [
         "price",
         "P-04"
-      ],
-      [
-        "date",
-        "P-11"
       ]
     ]
   },

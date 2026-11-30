@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-10-22",
+  "as_of": "2027-01-19",
   "panels": {
     "P-01": {
       "release": "RELEASABLE",
@@ -26,8 +26,8 @@
       "commitment": "NOT_COMMITTED",
       "deviations": [],
       "receipt": "NOT_SHIPPED",
-      "release_by": "2026-12-24",
-      "slack_days": 63
+      "release_by": "2027-04-08",
+      "slack_days": 79
     },
     "P-04": {
       "release": "RELEASABLE",
@@ -46,7 +46,7 @@
     "P-06": {
       "release": "RELEASABLE",
       "missing_approvals": [],
-      "commitment": "AT_RISK",
+      "commitment": "ON_TRACK",
       "deviations": [],
       "receipt": "RECEIVED"
     },
@@ -91,13 +91,13 @@
       "commitment": "NOT_COMMITTED",
       "deviations": [],
       "receipt": "NOT_SHIPPED",
-      "release_by": "2026-10-02",
-      "slack_days": -20
+      "release_by": "2026-11-09",
+      "slack_days": -71
     },
     "P-12": {
       "release": "RELEASABLE",
       "missing_approvals": [],
-      "commitment": "ON_TRACK",
+      "commitment": "AT_RISK",
       "deviations": [],
       "receipt": "NOT_SHIPPED"
     },
@@ -117,8 +117,8 @@
       "commitment": "COMMITTED_NOT_RELEASED",
       "deviations": [],
       "receipt": "NOT_SHIPPED",
-      "release_by": "2026-11-06",
-      "slack_days": 15
+      "release_by": "2026-11-11",
+      "slack_days": -69
     }
   },
   "invoice_lines": [
@@ -179,11 +179,11 @@
       ],
       [
         "date",
-        "P-06"
+        "P-12"
       ]
     ]
   },
   "image_text": {
-    "delivery_receipt_P-02_photo.png": "SITE DELIVERY RECEIPT\nPO 4500-EVAL-DEV-4-ELEC\nItem: P-02  Serial: SN-104002  Qty: 1\nExceptions: none\nReceived by: A. Banerjee (Site Receiver)  Date: 2027-01-24\nSignature: [signature]"
+    "delivery_receipt_P-02_photo.png": "SITE DELIVERY RECEIPT\nPO 4500-EVAL-DEV-4-ELEC\nItem: P-02  Serial: SN-104002  Qty: 1\nExceptions: none\nReceived by: A. Banerjee (Site Receiver)  Date: 2026-12-26\nSignature: [signature]"
   }
 }

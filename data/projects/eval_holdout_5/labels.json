@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-10-03",
+  "as_of": "2026-12-31",
   "panels": {
     "PNL-001": {
       "release": "NOT_SUBMITTED",
@@ -10,8 +10,8 @@
       "commitment": "NOT_COMMITTED",
       "deviations": [],
       "receipt": "NOT_SHIPPED",
-      "release_by": "2026-11-26",
-      "slack_days": 54
+      "release_by": "2027-02-25",
+      "slack_days": 56
     },
     "PNL-002": {
       "release": "RELEASABLE",
@@ -50,8 +50,8 @@
       "commitment": "NOT_COMMITTED",
       "deviations": [],
       "receipt": "NOT_SHIPPED",
-      "release_by": "2026-09-25",
-      "slack_days": -8
+      "release_by": "2026-12-10",
+      "slack_days": -21
     },
     "PNL-007": {
       "release": "RELEASABLE",
@@ -125,6 +125,6 @@
     "image_receipt": "PNL-004"
   },
   "image_text": {
-    "delivery_receipt_PNL-004_photo.png": "SITE DELIVERY RECEIPT\nPO 4500-EVAL-HOLDOUT-5-ELEC\nItem: PNL-004  Serial: SN-005004  Qty: 1\nExceptions: none\nReceived by: M. Costa (Site Receiver)  Date: 2027-01-25\nSignature: [signature]"
+    "delivery_receipt_PNL-004_photo.png": "SITE DELIVERY RECEIPT\nPO 4500-EVAL-HOLDOUT-5-ELEC\nItem: PNL-004  Serial: SN-005004  Qty: 1\nExceptions: none\nReceived by: M. Costa (Site Receiver)  Date: 2026-12-26\nSignature: [signature]"
   }
 }

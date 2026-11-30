@@ -1,10 +1,10 @@
 {
-  "as_of": "2026-10-03",
+  "as_of": "2026-12-31",
   "panels": {
     "PNL-001": {
       "release": "RELEASABLE",
       "missing_approvals": [],
-      "commitment": "AT_RISK",
+      "commitment": "ON_TRACK",
       "deviations": [],
       "receipt": "PARTIALLY_RECEIVED"
     },
@@ -17,8 +17,8 @@
       "commitment": "NOT_COMMITTED",
       "deviations": [],
       "receipt": "NOT_SHIPPED",
-      "release_by": "2026-10-24",
-      "slack_days": 21
+      "release_by": "2027-01-31",
+      "slack_days": 31
     },
     "PNL-003": {
       "release": "ON_HOLD",
@@ -28,8 +28,8 @@
       "commitment": "NOT_COMMITTED",
       "deviations": [],
       "receipt": "NOT_SHIPPED",
-      "release_by": "2026-10-27",
-      "slack_days": 24
+      "release_by": "2027-01-07",
+      "slack_days": 7
     },
     "PNL-004": {
       "release": "RELEASABLE",
@@ -46,8 +46,8 @@
       "commitment": "NOT_COMMITTED",
       "deviations": [],
       "receipt": "NOT_SHIPPED",
-      "release_by": "2026-09-11",
-      "slack_days": -22
+      "release_by": "2026-12-19",
+      "slack_days": -12
     },
     "PNL-006": {
       "release": "NOT_SUBMITTED",
@@ -58,8 +58,8 @@
       "commitment": "NOT_COMMITTED",
       "deviations": [],
       "receipt": "NOT_SHIPPED",
-      "release_by": "2026-12-13",
-      "slack_days": 71
+      "release_by": "2027-04-29",
+      "slack_days": 119
     },
     "PNL-007": {
       "release": "ON_HOLD",
@@ -69,8 +69,8 @@
       "commitment": "COMMITTED_NOT_RELEASED",
       "deviations": [],
       "receipt": "NOT_SHIPPED",
-      "release_by": "2026-09-19",
-      "slack_days": -14
+      "release_by": "2026-12-22",
+      "slack_days": -9
     },
     "PNL-008": {
       "release": "ON_HOLD",
@@ -80,13 +80,13 @@
       "commitment": "COMMITTED_NOT_RELEASED",
       "deviations": [],
       "receipt": "NOT_SHIPPED",
-      "release_by": "2026-09-16",
-      "slack_days": -17
+      "release_by": "2026-10-30",
+      "slack_days": -62
     },
     "PNL-009": {
       "release": "RELEASABLE",
       "missing_approvals": [],
-      "commitment": "ON_TRACK",
+      "commitment": "AT_RISK",
       "deviations": [],
       "receipt": "NOT_SHIPPED"
     },
@@ -153,7 +153,7 @@
       ],
       [
         "date",
-        "PNL-001"
+        "PNL-009"
       ]
     ]
   }

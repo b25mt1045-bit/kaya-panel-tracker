@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-10-20",
+  "as_of": "2027-01-17",
   "panels": {
     "P-01": {
       "release": "NOT_SUBMITTED",
@@ -10,8 +10,8 @@
       "commitment": "NOT_COMMITTED",
       "deviations": [],
       "receipt": "NOT_SHIPPED",
-      "release_by": "2026-10-03",
-      "slack_days": -17
+      "release_by": "2026-12-26",
+      "slack_days": -22
     },
     "P-02": {
       "release": "ON_HOLD",
@@ -22,8 +22,8 @@
       "commitment": "COMMITTED_NOT_RELEASED",
       "deviations": [],
       "receipt": "NOT_SHIPPED",
-      "release_by": "2026-10-22",
-      "slack_days": 2
+      "release_by": "2027-04-18",
+      "slack_days": 91
     },
     "P-03": {
       "release": "NOT_SUBMITTED",
@@ -34,8 +34,8 @@
       "commitment": "NOT_COMMITTED",
       "deviations": [],
       "receipt": "NOT_SHIPPED",
-      "release_by": "2026-09-06",
-      "slack_days": -44
+      "release_by": "2027-01-26",
+      "slack_days": 9
     },
     "P-04": {
       "release": "RELEASABLE",
@@ -76,8 +76,8 @@
       "commitment": "NOT_COMMITTED",
       "deviations": [],
       "receipt": "NOT_SHIPPED",
-      "release_by": "2026-10-22",
-      "slack_days": 2
+      "release_by": "2027-02-26",
+      "slack_days": 40
     },
     "P-09": {
       "release": "NOT_SUBMITTED",
@@ -88,8 +88,8 @@
       "commitment": "NOT_COMMITTED",
       "deviations": [],
       "receipt": "NOT_SHIPPED",
-      "release_by": "2026-10-18",
-      "slack_days": -2
+      "release_by": "2026-11-24",
+      "slack_days": -54
     },
     "P-10": {
       "release": "NOT_SUBMITTED",
@@ -100,8 +100,8 @@
       "commitment": "NOT_COMMITTED",
       "deviations": [],
       "receipt": "NOT_SHIPPED",
-      "release_by": "2026-11-18",
-      "slack_days": 29
+      "release_by": "2027-01-24",
+      "slack_days": 7
     }
   },
   "invoice_lines": [
@@ -126,6 +126,6 @@
     ]
   },
   "image_text": {
-    "delivery_receipt_P-06_photo.png": "SITE DELIVERY RECEIPT\nPO 4500-EVAL-DEV-5-ELEC\nItem: P-06  Serial: SN-105006  Qty: 1\nExceptions: none\nReceived by: T. Okafor (Site Receiver)  Date: 2027-02-06\nSignature: [signature]"
+    "delivery_receipt_P-06_photo.png": "SITE DELIVERY RECEIPT\nPO 4500-EVAL-DEV-5-ELEC\nItem: P-06  Serial: SN-105006  Qty: 1\nExceptions: none\nReceived by: T. Okafor (Site Receiver)  Date: 2027-01-06\nSignature: [signature]"
   }
 }

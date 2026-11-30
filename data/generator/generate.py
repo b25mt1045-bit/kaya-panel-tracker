@@ -107,6 +107,33 @@ def releasable(p: Panel) -> bool:
     return bool(p.eor) and p.eor[-1] in ("A", "B") and p.owner == "A"
 
 
+AS_OF_DAYS = 110  # "today" is ~3.5 months after the PO: early panels delivered, later ones still in approval
+
+
+def _phase(panels: list[Panel], as_of: date, rng: random.Random) -> None:
+    """Make every date consistent with `as_of`, the way a real job looks on one morning.
+
+    Shipped panels shipped and were signed for before today. Promised-but-unshipped panels
+    ship after today. Panels not yet released are needed on site after today. A panel that
+    was meant to arrive late (ship + transit after need) stays late, and vice versa.
+    """
+    transit = timedelta(days=TRANSIT_DAYS)
+    for p in panels:
+        late = bool(p.ship_date) and p.ship_date + transit > p.required_on_site
+        if p.shipped and p.ship_date + transit >= as_of:
+            p.ship_date = as_of - transit - timedelta(days=rng.randint(2, 25))
+        elif p.committed and not p.shipped and p.ship_date and p.ship_date <= as_of:
+            p.ship_date = as_of + timedelta(days=rng.randint(5, 60))
+        if p.ship_date:
+            if late and p.ship_date + transit <= p.required_on_site:
+                p.required_on_site = p.ship_date + timedelta(days=rng.randint(1, 6))
+            elif not late and p.ship_date + transit > p.required_on_site:
+                p.required_on_site = p.ship_date + transit + timedelta(days=rng.randint(5, 40))
+        if not releasable(p):
+            p.required_on_site = as_of + timedelta(days=rng.randint(20, 170))
+        p.orig_need = p.required_on_site
+
+
 def build_scenario(name: str, split: str, seed: int, fixed: bool = False) -> dict:
     rng = random.Random(seed)
     t = TEMPLATES[split]
@@ -167,13 +194,16 @@ def build_scenario(name: str, split: str, seed: int, fixed: bool = False) -> dic
         single = [p for p in panels if len(p.sections) == 1 and p.sections[0] is not None]
         if single and rng.random() < .6:
             mess["image_receipt"] = rng.choice(single).pid
+    as_of = po_date + timedelta(days=AS_OF_DAYS)
+    _phase(panels, as_of, random.Random(seed + 2))
+    if not fixed:
         if rng.random() < .6:  # change orders, applied to the effective values the labels use
             cands = [p for p in invoiced if p.pid != price_drift]
             if cands:
                 p = rng.choice(cands)
                 p.price = p.orig_price + 2000
                 mess["co"].append(("price", p.pid))
-            cands = [p for p in panels if p.committed and releasable(p) and p.ship_date
+            cands = [p for p in panels if p.committed and releasable(p) and not p.shipped and p.ship_date
                      and p.ship_date + timedelta(days=TRANSIT_DAYS) <= p.required_on_site]
             if cands:
                 p = rng.choice(cands)
@@ -181,7 +211,7 @@ def build_scenario(name: str, split: str, seed: int, fixed: bool = False) -> dic
                 mess["co"].append(("date", p.pid))
 
     return {"name": name, "split": split, "seed": seed, "po_number": f"4500-{name.upper().replace('_', '-')}-ELEC",
-            "po_date": po_date, "as_of": po_date + timedelta(days=21), "supplier": rng.choice(SUPPLIERS),
+            "po_date": po_date, "as_of": as_of, "supplier": rng.choice(SUPPLIERS),
             "owner": rng.choice(OWNERS), "eor": rng.choice(EORS), "receiver": rng.choice(RECEIVERS), "spec": spec,
             "panels": panels, "bill_rule": bill_rule, "invoiced": [p.pid for p in invoiced], "dup": dup,
             "price_drift": price_drift, "mess": mess}
@@ -328,7 +358,15 @@ def _log_rows(s: dict) -> list[list]:
     return rows
 
 
+def _check_dates(s: dict) -> None:
+    """Nothing that already happened may be dated after 'today'."""
+    for p in s["panels"]:
+        assert not p.shipped or p.ship_date + timedelta(days=TRANSIT_DAYS) < s["as_of"], (s["name"], p.pid, "shipped in future")
+        assert releasable(p) or p.required_on_site > s["as_of"], (s["name"], p.pid, "unreleased panel needed in the past")
+
+
 def write_project(s: dict) -> Path:
+    _check_dates(s)
     t = TEMPLATES[s["split"]]
     d = OUT / s["name"]
     if d.exists():
