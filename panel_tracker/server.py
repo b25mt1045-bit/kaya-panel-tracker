@@ -125,6 +125,21 @@ def main() -> None:
             return _reply(render.actions_md(todo, res.project_id, day), dashboard_data(res, todo, day))
         return _safe(go)
 
+    @apps.tool(resource_uri=UI_URI, name="panel_status", title="Panel Tracker: one panel")
+    def panel_status(project_dir: str, panel_id: str, as_of: str | None = None) -> CallToolResult:
+        """Panel Tracker: everything known about one panel (any ID spelling, e.g. P-04, P04, Panel 4) as a stage
+        timeline (approval, supplier, spec, site receipt, billing) with its cited findings. Interactive in Claude."""
+        def go():
+            key, day = _resolve(project_dir, as_of)
+            res = _last.get(key) or _full(key, day)[0]
+            pid, _ = resolve(panel_id, list(res.panels))
+            if pid is None:
+                raise ValueError(f"Panel {panel_id!r} is not on the purchase order. Known: {', '.join(res.panels)}")
+            fs = [f for f in res.findings if f.panel_id == pid]
+            return _reply(render.panel_md(pid, res.panels[pid], fs),
+                          {**dashboard_data(res, actions.build(res), day), "focus": pid})
+        return _safe(go)
+
     server = MCPServer(
         name="panel-tracker",
         extensions=[apps],
@@ -211,20 +226,6 @@ def main() -> None:
             return _reply(render.actions_md(todo, res.project_id, day),
                           {"actions": [a.model_dump(mode="json") for a in todo],
                            "money_on_hold": sum(a.money_on_hold or 0 for a in todo)})
-        return _safe(go)
-
-    @server.tool()
-    def panel_status(project_dir: str, panel_id: str, as_of: str | None = None) -> CallToolResult:
-        """Everything known about one panel (any ID spelling, e.g. P-04, P04, Panel 4) with its cited findings."""
-        def go():
-            key, day = _resolve(project_dir, as_of)
-            res = _last.get(key) or _full(key, day)[0]
-            pid, _ = resolve(panel_id, list(res.panels))
-            if pid is None:
-                raise ValueError(f"Panel {panel_id!r} is not on the purchase order. Known: {', '.join(res.panels)}")
-            fs = [f for f in res.findings if f.panel_id == pid]
-            return _reply(render.panel_md(pid, res.panels[pid], fs),
-                          {"panel": res.panels[pid].model_dump(mode="json"), "findings": [f.model_dump(mode="json") for f in fs]})
         return _safe(go)
 
     @server.tool()

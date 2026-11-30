@@ -213,7 +213,7 @@ def test_markdown_and_dashboard_views():
     res = pipeline.run(str(PROJECTS / "alpha"), labels["as_of"])
     todo = actions.build(res)
     md = render.actions_md(todo, res.project_id, labels["as_of"])
-    assert "$26,500 on hold" in md and "| 1 |" in md
+    assert "USD 26,500 on hold" in md and "| 1 |" in md
     assert "🔴 deviates" in render.panels_md(res)
     p04 = next(f for f in res.findings if f.id == "invoice:INV-1001:P-04")
     assert "upon signed receipt" in render.finding_md(p04) and "✅ verified" in render.finding_md(p04)

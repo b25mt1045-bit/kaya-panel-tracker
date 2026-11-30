@@ -60,6 +60,29 @@
   .foot { margin-top: 18px; color: var(--muted); font-size: 12px; }
   .empty { color: var(--muted); padding: 30px 0; text-align: center; }
   button.more { font: inherit; font-size: 12.5px; color: var(--muted); background: none; border: 0; cursor: pointer; padding: 6px 0; }
+
+  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+  .btn { font: inherit; font-size: 12.5px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line);
+         background: var(--bg); color: var(--fg); cursor: pointer; }
+  .btn:hover { border-color: var(--fg); }
+  .btn.primary { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+  .filters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .filters .chip { border: 0; cursor: pointer; font: inherit; font-size: 12px; font-weight: 600; padding: 3px 10px; }
+  .chip.sel { background: var(--fg); color: var(--bg); }
+  .act { cursor: pointer; }
+  a { color: inherit; }
+  .toast { margin: 8px 0; padding: 8px 10px; border-radius: 8px; background: var(--green-bg); color: var(--green); font-size: 12.5px; }
+  .toast.warn { background: var(--amber-bg); color: var(--fg); }
+  .toast q { font-family: var(--mono); font-size: 12px; user-select: all; quotes: none; }
+  .steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 6px; }
+  .step { position: relative; border: 1px solid var(--line); border-top: 4px solid var(--grey); border-radius: var(--radius);
+          padding: 10px; background: var(--bg); cursor: pointer; display: flex; flex-direction: column; gap: 6px; min-height: 120px; }
+  .step.t-g { border-top-color: var(--green); } .step.t-a { border-top-color: var(--amber); } .step.t-r { border-top-color: var(--red); }
+  .step.sel, .step:hover { border-left-color: var(--fg); border-right-color: var(--fg); border-bottom-color: var(--fg); }
+  .step .num { position: absolute; top: 8px; right: 10px; color: var(--muted); font-size: 11px; }
+  .step .stage { font-weight: 600; font-size: 13px; }
+  .step .facts { font-size: 12px; color: var(--muted); }
+  @media (max-width: 640px) { .steps { grid-template-columns: 1fr; } }
   @media (max-width: 640px) { .kpis { grid-template-columns: repeat(2, 1fr); } .hide-sm { display: none; } }
 </style>
 </head>
@@ -73,30 +96,34 @@ function el(tag, attrs, ...kids) {
   for (const [k, v] of Object.entries(attrs || {})) {
     if (k === "class") n.className = v; else if (k === "onclick") n.addEventListener("click", v); else n.setAttribute(k, v);
   }
-  for (const k of kids.flat()) if (k != null && k !== false) n.append(k.nodeType ? k : String(k));
+  for (const k of kids.flat(Infinity)) if (k != null && k !== false) n.append(k.nodeType ? k : String(k));
   return n;
 }
 const GREEN = ["RELEASABLE","ON_TRACK","COMPLIES","RECEIVED","OK","APPROVE"];
 const AMBER = ["ON_HOLD","AT_RISK","RECEIVED_WITH_EXCEPTION","PARTIALLY_RECEIVED","SHIPPED_NOT_RECEIVED","MISSING","UNCERTAIN","HOLD"];
 const GREY = ["NOT_COMMITTED","NOT_SHIPPED"];
 const tone = s => GREEN.includes(s) ? "g" : AMBER.includes(s) ? "a" : GREY.includes(s) ? "n" : "r";
+const ATTR = { aic_ka: "short-circuit rating (kA)", bus: "bus material", voltage: "voltage", enclosure: "enclosure", listing: "UL listing" };
+const attr = a => ATTR[a] || words(a);
 const words = s => String(s || "").replaceAll("_", " ").toLowerCase();
 const chip = (s, extra) => el("span", { class: "chip " + tone(s), ...(extra || {}) }, words(s));
 const usd = x => "$" + Math.round(x || 0).toLocaleString("en-US");
 const STAGES = [["release","Release"],["commitment","Supplier"],["compliance","Spec"],["receipt","Site receipt"],["billing","Billing"]];
 
 let data = null, selected = [], showAll = false;  // selected: finding ids shown in the evidence panel
+let view = null;      // null = project dashboard, or a panel id for the panel timeline
+let roleFilter = null; // show only one person's actions
+let toast = null;     // message shown after a button press
 
-function findingFor(panel, stage) {
+function findingsFor(panel, stage) {
   const pref = { release: "release", commitment: "commitment", receipt: "receipt", compliance: "compliance:", billing: "line:" }[stage];
-  const hits = Object.entries(data.findings).filter(([, f]) => f.panel === panel && (f.check || "").startsWith(pref));
-  hits.sort((a, b) => (b[1].needs_human - a[1].needs_human));
-  return hits.length ? hits[0][0] : null;
+  return Object.entries(data.findings).filter(([, f]) => f.panel === panel && (!stage || (f.check || "").startsWith(pref)))
+    .sort((a, b) => b[1].needs_human - a[1].needs_human).map(([id]) => id);
 }
 
 function evidence(id) {
   const f = data.findings[id];
-  if (!f) return el("div", { class: "ev" }, el("div", { class: "sub" }, "No finding recorded for this cell: nothing to act on."));
+  if (!f) return null;
   const pct = Math.round(f.confidence * 100);
   return el("div", { class: "ev" },
     el("h3", {}, f.panel || "Project", chip(f.status),
@@ -111,49 +138,146 @@ function evidence(id) {
 }
 
 function pick(ids) { selected = [].concat(ids).filter(Boolean); render(); document.getElementById("ev")?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+function setRole(r) {  // filter the to-do list and show the first matching action's evidence
+  roleFilter = r; toast = null;
+  const first = data.actions.find(a => !r || a.role === r);
+  selected = first ? first.findings : [];
+  render();
+}
+function openPanel(pid) { view = pid; selected = findingsFor(pid); toast = null; render(); window.scrollTo(0, 0); }
 
-function render() {
-  const d = data, c = d.counts;
-  const acts = showAll ? d.actions : d.actions.slice(0, 6);
-  const root = el("div", {},
+// ---- buttons that hand a request back to the chat (MCP Apps ui/message) ----
+async function ask(text) {
+  try {
+    if (window.parent === window) throw new Error("no host");  // opened outside a chat host
+    await request("ui/message", { role: "user", content: { type: "text", text } });
+    toast = { ok: true, text: "Sent to the chat." };
+  } catch (e) {
+    toast = { ok: false, text };  // host refused: show the prompt so it can be copied
+  }
+  render();
+}
+const draftFor = (role, pid, todo, due) =>
+  `Using panel-tracker on project ${data.project}, draft a short, polite message to the ${role.toLowerCase()} about panel ${pid}: ` +
+  `${todo}${due ? ` Deadline: ${due}.` : ""} Quote the cited evidence (file and page) and keep it under 120 words.`;
+const explainFor = pid => `Using panel-tracker on project ${data.project}, explain panel ${pid} in plain language: what is blocking it, ` +
+  `who must act, and the cited evidence.`;
+const btn = (label, onclick, primary) => el("button", { class: "btn" + (primary ? " primary" : ""), onclick: e => { e.stopPropagation(); onclick(); } }, label);
+
+function header(d, c) {
+  return [
     el("h1", {}, "Panel Tracker · ", d.project),
     el("div", { class: "sub" }, `As of ${d.as_of} · ${c.panels} panels · every finding cites the document it came from`),
     el("div", { class: "kpis" },
-      el("div", { class: "kpi" + (d.money_on_hold ? " red" : "") }, el("b", {}, usd(d.money_on_hold)), el("span", {}, "invoices on hold")),
+      el("div", { class: "kpi" + (d.money_on_hold ? " red" : "") }, el("b", {}, usd(d.money_on_hold)), el("span", {}, "invoices on hold (USD)")),
       el("div", { class: "kpi" + (c.overdue ? " red" : "") }, el("b", {}, c.overdue), el("span", {}, "releases overdue")),
       el("div", { class: "kpi amber" }, el("b", {}, c.actions), el("span", {}, "actions for people")),
-      el("div", { class: "kpi" + (c.at_risk ? " amber" : "") }, el("b", {}, c.at_risk), el("span", {}, "panels with a problem"))),
+      el("div", { class: "kpi" + (c.at_risk ? " amber" : "") }, el("b", {}, c.at_risk), el("span", {}, "panels with a problem")))];
+}
+
+function toastEl() {
+  if (!toast) return null;
+  return el("div", { class: "toast" + (toast.ok ? "" : " warn") },
+    toast.ok ? toast.text : [el("b", {}, "Copy this into the chat: "), el("q", {}, toast.text)]);
+}
+
+function actionCard(a) {
+  const late = a.days_left != null && a.days_left < 0;
+  const when = late ? el("span", { class: "chip r" }, `${-a.days_left}d overdue`)
+    : a.due === "now" ? el("span", { class: "chip a" }, "today")
+    : a.due ? el("span", { class: "chip n" }, `by ${a.due} · ${a.days_left}d`) : null;
+  const isSel = selected.length && a.findings.every(f => selected.includes(f));
+  return el("div", { class: "act" + (isSel ? " sel" : ""), onclick: () => pick(a.findings), role: "button", tabindex: "0" },
+    el("span", { class: "rank" }, a.rank),
+    el("span", {},
+      el("div", { class: "meta" }, el("span", { class: "role" }, a.role), el("b", {}, a.panel || ""), when),
+      a.do,
+      el("div", { class: "row" },
+        btn("Draft message", () => ask(draftFor(a.role, a.panel, a.do, late ? "already overdue" : a.due === "now" ? "today" : a.due)), true),
+        a.panel && view !== a.panel ? btn("Open panel", () => openPanel(a.panel)) : null)),
+    el("span", { class: "money" }, a.money ? usd(a.money) : ""));
+}
+
+function dashboard(d) {
+  const roles = [...new Set(d.actions.map(a => a.role))];
+  const mine = roleFilter ? d.actions.filter(a => a.role === roleFilter) : d.actions;
+  const acts = showAll || roleFilter ? mine : mine.slice(0, 6);
+  return [
     el("h2", {}, "What to do today"),
-    acts.length ? el("div", { class: "actions" }, acts.map(a => {
-      const late = a.days_left != null && a.days_left < 0;
-      const when = late ? el("span", { class: "chip r" }, `${-a.days_left}d overdue`)
-        : a.due === "now" ? el("span", { class: "chip a" }, "today")
-        : a.due ? el("span", { class: "chip n" }, `by ${a.due} · ${a.days_left}d`) : null;
-      const isSel = selected.length && a.findings.every(f => selected.includes(f));
-      return el("button", { class: "act" + (isSel ? " sel" : ""), onclick: () => pick(a.findings) },
-        el("span", { class: "rank" }, a.rank),
-        el("span", {}, el("div", { class: "meta" }, el("span", { class: "role" }, a.role), el("b", {}, a.panel || ""), when), a.do),
-        el("span", { class: "money" }, a.money ? usd(a.money) : ""));
-    })) : el("div", { class: "sub" }, "Nothing needs a person right now."),
-    d.actions.length > 6 ? el("button", { class: "more", onclick: () => { showAll = !showAll; render(); } },
-      showAll ? "Show fewer" : `Show all ${d.actions.length} actions`) : null,
+    roles.length > 1 ? el("div", { class: "filters" },
+      el("button", { class: "chip " + (roleFilter ? "n" : "sel"), onclick: () => setRole(null) }, `Everyone · ${d.actions.length}`),
+      roles.map(r => el("button", { class: "chip " + (roleFilter === r ? "sel" : "n"), onclick: () => setRole(r) },
+        `${r} · ${d.actions.filter(a => a.role === r).length}`))) : null,
+    toastEl(),
+    acts.length ? el("div", { class: "actions" }, acts.map(actionCard)) : el("div", { class: "sub" }, "Nothing needs a person right now."),
+    !roleFilter && mine.length > 6 ? el("button", { class: "more", onclick: () => { showAll = !showAll; render(); } },
+      showAll ? "Show fewer" : `Show all ${mine.length} actions`) : null,
     selected.length ? el("div", { id: "ev" }, selected.map(evidence)) : null,
     el("h2", {}, "Every panel"),
+    el("div", { class: "sub", style: "margin-bottom:6px" }, "Click a panel for its timeline, or a status for its evidence."),
     el("table", {},
       el("thead", {}, el("tr", {}, el("th", {}, "Panel"), STAGES.map(([, t]) => el("th", {}, t)), el("th", { class: "hide-sm" }, "Release by"))),
       el("tbody", {}, d.panels.map(p => el("tr", {},
-        el("td", { class: "pid" }, p.id),
+        el("td", { class: "pid" }, el("a", { href: "#", onclick: e => { e.preventDefault(); openPanel(p.id); } }, p.id)),
         STAGES.map(([k]) => {
           const s = p[k];
           if (!s) return el("td", {}, el("span", { class: "sub" }, "–"));
           const label = k === "billing" && s.detail && s.detail.decision ? s.detail.decision : s.status;
-          return el("td", {}, chip(label, { onclick: () => pick(findingFor(p.id, k)), title: words(s.status) }));
+          return el("td", {}, chip(label, { onclick: () => pick(findingsFor(p.id, k).slice(0, 1)), title: words(s.status) }));
         }),
         el("td", { class: "hide-sm " + (p.release && p.release.detail && p.release.detail.slack_days < 0 ? "late" : "sub") },
           p.release && p.release.detail && p.release.detail.release_by
-          ? `${p.release.detail.release_by} (${p.release.detail.slack_days >= 0 ? "+" : ""}${p.release.detail.slack_days}d)` : ""))))),
+          ? `${p.release.detail.release_by} (${p.release.detail.slack_days >= 0 ? "+" : ""}${p.release.detail.slack_days}d)` : "")))))];
+}
+
+// one line of plain facts per stage, from data the agents already returned
+function stageFacts(k, s) {
+  const d = (s && s.detail) || {};
+  if (!s) return "not reached yet";
+  if (k === "release") return s.status === "RELEASABLE" ? `all approvals in (rev ${d.latest_revision ?? 0})`
+    : [d.missing_approvals && d.missing_approvals.length ? "missing " + d.missing_approvals.map(words).join(" + ") : "",
+       d.release_by ? `release by ${d.release_by} (${d.slack_days >= 0 ? "+" : ""}${d.slack_days}d)` : ""].filter(Boolean).join(" · ");
+  if (k === "commitment") return d.promised_ship_date ? `promised to ship ${d.promised_ship_date}` : "no ship date promised";
+  if (k === "compliance") { const dev = d.deviations || []; return dev.length ? "deviates: " + dev.map(attr).join(", ") : "every spec check passes"; }
+  if (k === "receipt") return [d.ship_date ? `shipped ${d.ship_date}` : "", (d.serials || []).filter(Boolean).join(", "),
+    d.exception ? "exception: " + d.exception : ""].filter(Boolean).join(" · ") || words(s.status);
+  if (k === "billing") return (d.lines || []).map(l => `${l.invoice} ${usd(l.amount)} → ${l.decision.toLowerCase()}`).join(" · ");
+  return "";
+}
+
+function panelView(d, pid) {
+  const p = d.panels.find(x => x.id === pid);
+  if (!p) { view = null; return dashboard(d); }
+  const acts = d.actions.filter(a => a.panel === pid);
+  const held = acts.reduce((t, a) => t + (a.money || 0), 0);
+  return [
+    el("div", { class: "row", style: "margin:14px 0 4px" },
+      el("button", { class: "btn", onclick: () => { view = null; selected = []; toast = null; render(); } }, "← All panels"),
+      btn("Explain " + pid, () => ask(explainFor(pid))),
+      acts.length ? btn("Draft message", () => ask(draftFor(acts[0].role, pid, acts[0].do, acts[0].due === "now" ? "today" : acts[0].due)), true) : null),
+    el("h2", {}, `Panel ${pid}` + (p.description ? ` · ${p.description}` : "") + (held ? ` · ${usd(held)} on hold` : "")),
+    toastEl(),
+    el("div", { class: "steps" }, STAGES.map(([k, t], i) => {
+      const s = p[k];
+      const label = s ? (k === "billing" && s.detail && s.detail.decision ? s.detail.decision : s.status) : null;
+      const ids = findingsFor(pid, k);
+      const only = ids.length && selected.length === ids.length && ids.every(x => selected.includes(x));
+      return el("div", { class: "step t-" + (s ? tone(label) : "n") + (only ? " sel" : ""),
+                         onclick: () => ids.length && pick(ids), role: "button", tabindex: "0" },
+        el("div", { class: "num" }, String(i + 1)),
+        el("div", { class: "stage" }, t),
+        s ? chip(label) : el("span", { class: "chip n" }, "not yet"),
+        el("div", { class: "facts" }, stageFacts(k, s)));
+    })),
+    acts.length ? [el("h2", {}, "Who needs to act"), el("div", { class: "actions" }, acts.map(actionCard))] : null,
+    selected.length ? el("div", { id: "ev" }, el("h2", {}, "Evidence"), selected.map(evidence)) : null];
+}
+
+function render() {
+  const d = data, c = d.counts;
+  const root = el("div", {}, header(d, c), view ? panelView(d, view) : dashboard(d),
     d.unresolved.length ? el("div", { class: "foot" }, "Not verified, so not guessed: " + d.unresolved.join(" · ")) : null,
-    el("div", { class: "foot" }, `Click any action or status for its evidence. Models: ${d.run.models.join(", ") || "cached results"} · ` +
+    el("div", { class: "foot" }, `Models: ${d.run.models.join(", ") || "cached results"} · ` +
       `${d.run.calls} model call(s) · $${(d.run.cost_usd || 0).toFixed(4)}`));
   document.getElementById("app").replaceChildren(root);
 }
@@ -163,7 +287,8 @@ function show(result) {
   if (sc && sc.error) { document.getElementById("app").replaceChildren(el("div", { class: "empty" }, sc.error)); return; }
   if (!sc || !sc.panels) return;
   data = sc;
-  selected = (data.actions[0] && data.actions[0].findings) || [];
+  view = sc.focus || null;  // panel_status opens straight on its panel
+  selected = view ? findingsFor(view) : ((data.actions[0] && data.actions[0].findings) || []);
   render();
 }
 

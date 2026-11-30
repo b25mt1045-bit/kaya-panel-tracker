@@ -31,15 +31,16 @@ def _cell(text: str) -> str:
     return str(text).replace("|", "\\|").replace("\n", " ")
 
 
+# shortcut: all our POs are priced in USD; read the currency from the PO header if others appear
 def _money(x: float | None) -> str:
-    return f"${x:,.0f}" if x else ""
+    return f"USD {x:,.0f}" if x else ""
 
 
 def actions_md(todo: list[Action], project: str, as_of: str | None) -> str:
     held = sum(a.money_on_hold or 0 for a in todo)
     overdue = sum(1 for a in todo if a.days_left is not None and a.days_left < 0)
     out = [f"### What to do today: {project}" + (f" (as of {as_of})" if as_of else ""),
-           f"**{len(todo)} actions · {_money(held) or '$0'} on hold · {overdue} overdue release(s)**", "",
+           f"**{len(todo)} actions · {_money(held) or 'USD 0'} on hold · {overdue} overdue release(s)**", "",
            "| # | Who | Panel | When | What to do | On hold |", "|---|---|---|---|---|---|"]
     for a in todo:
         when = ("🔴 overdue" if a.days_left is not None and a.days_left < 0 else "🟡 today" if a.due == "now"
@@ -88,6 +89,8 @@ def panel_md(pid: str, st: PanelState, findings: list[Finding]) -> str:
     out = [f"### Panel {pid}" + (f": {st.description}" if st.description else ""), "",
            "| Stage | Status |", "|---|---|"]
     out += [f"| {name} | {label(s.status) if s else '–'} |" for name, s in rows]
+    for ln in (st.billing.detail.get("lines", []) if st.billing else []):
+        out.append(f"\nInvoice {ln['invoice']}: {_money(ln['amount'])} → **{ln['decision']}**")
     out += ["", "\n\n".join(finding_md(f) for f in findings) or "_No findings for this panel._"]
     return "\n".join(out)
 

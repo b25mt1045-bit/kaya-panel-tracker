@@ -23,6 +23,8 @@ from .common import (TRANSIT_DAYS, Cite, Project, extract_po, finding, finish, k
 
 AGENT = "commitment"
 ATTRS = ("voltage", "aic_ka", "enclosure", "bus", "listing")
+NICE = {"voltage": "system voltage", "aic_ka": "short-circuit rating", "enclosure": "enclosure type",
+        "bus": "bus material", "listing": "UL listing"}
 
 
 class Requirement(BaseModel):
@@ -164,9 +166,12 @@ def analyze(project_dir: str, upstream: AgentResult | None = None, as_of: str | 
                 want = f"at least {q.min_number:g} kA" if q.min_number is not None else q.text
                 r.findings.append(finding(
                     AGENT, pid, f"compliance:{q.attribute}", status,
-                    f"{pid} {q.attribute}: spec requires {want}; supplier proposes {getattr(row, q.attribute)}.",
+                    f"{pid} {NICE[q.attribute]}: spec requires {want}; supplier proposes "
+                    f"{getattr(row, q.attribute):g}{' kA' if q.min_number is not None else ''}."
+                    if isinstance(getattr(row, q.attribute), float) else
+                    f"{pid} {NICE[q.attribute]}: spec requires {want}; supplier proposes {getattr(row, q.attribute)}.",
                     [p.cite(q.cite), row_cite], role="engineer",
-                    question=f"Accept or reject the {q.attribute} deviation on {pid}?", force_human=True))
+                    question=f"Accept or reject the {NICE[q.attribute]} deviation on {pid}?", force_human=True))
         overall = (CP.DEVIATES if CP.DEVIATES.value in results.values() else
                    CP.MISSING if CP.MISSING.value in results.values() else CP.COMPLIES).value
         st.compliance = StageState(status=overall, confidence=0.9 if overall == CP.COMPLIES.value else 0.95,
