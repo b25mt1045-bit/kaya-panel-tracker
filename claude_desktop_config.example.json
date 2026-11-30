@@ -1,24 +1,64 @@
 {
   "mcpServers": {
+    "panel-tracker": {
+      "command": "uv",
+      "args": [
+        "--directory",
+        "/ABSOLUTE/PATH/TO/kayaaa_bhot_zor_se",
+        "run",
+        "panel-tracker"
+      ],
+      "env": {
+        "GEMINI_API_KEY": ""
+      }
+    },
     "panel-approval": {
       "command": "uv",
-      "args": ["--directory", "/ABSOLUTE/PATH/TO/kayaaa_bhot_zor_se", "run", "panel-tracker-approval"],
-      "env": { "GEMINI_API_KEY": "" }
+      "args": [
+        "--directory",
+        "/ABSOLUTE/PATH/TO/kayaaa_bhot_zor_se",
+        "run",
+        "panel-tracker-approval"
+      ],
+      "env": {
+        "GEMINI_API_KEY": ""
+      }
     },
     "panel-commitment": {
       "command": "uv",
-      "args": ["--directory", "/ABSOLUTE/PATH/TO/kayaaa_bhot_zor_se", "run", "panel-tracker-commitment"],
-      "env": { "GEMINI_API_KEY": "" }
+      "args": [
+        "--directory",
+        "/ABSOLUTE/PATH/TO/kayaaa_bhot_zor_se",
+        "run",
+        "panel-tracker-commitment"
+      ],
+      "env": {
+        "GEMINI_API_KEY": ""
+      }
     },
     "panel-receiving": {
       "command": "uv",
-      "args": ["--directory", "/ABSOLUTE/PATH/TO/kayaaa_bhot_zor_se", "run", "panel-tracker-receiving"],
-      "env": { "GEMINI_API_KEY": "" }
+      "args": [
+        "--directory",
+        "/ABSOLUTE/PATH/TO/kayaaa_bhot_zor_se",
+        "run",
+        "panel-tracker-receiving"
+      ],
+      "env": {
+        "GEMINI_API_KEY": ""
+      }
     },
     "panel-invoice": {
       "command": "uv",
-      "args": ["--directory", "/ABSOLUTE/PATH/TO/kayaaa_bhot_zor_se", "run", "panel-tracker-invoice"],
-      "env": { "GEMINI_API_KEY": "" }
+      "args": [
+        "--directory",
+        "/ABSOLUTE/PATH/TO/kayaaa_bhot_zor_se",
+        "run",
+        "panel-tracker-invoice"
+      ],
+      "env": {
+        "GEMINI_API_KEY": ""
+      }
     }
   }
 }

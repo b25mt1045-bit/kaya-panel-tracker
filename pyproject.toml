@@ -20,6 +20,7 @@ claude = ["anthropic>=0.40"]
 dev = ["pytest>=8.0", "reportlab>=4.0", "pillow>=10.0"]
 
 [project.scripts]
+panel-tracker = "panel_tracker.server:main"
 panel-tracker-approval = "panel_tracker.agents.approval:main"
 panel-tracker-commitment = "panel_tracker.agents.commitment:main"
 panel-tracker-receiving = "panel_tracker.agents.receiving:main"
