@@ -115,8 +115,9 @@ def main() -> None:
 
     @apps.tool(resource_uri=UI_URI, name="dashboard", title="Panel Tracker dashboard")
     def dashboard(project_dir: str, as_of: str | None = None) -> CallToolResult:
-        """Interactive dashboard of a project: money on hold, the ranked action list, every panel's stage
-        status, and the cited evidence behind each finding. Best answer to 'show me the project' or
+        """Panel Tracker dashboard for a data center panelboard procurement project (named, e.g. 'alpha'; see
+        list_projects): money on hold, the ranked action list, every panel's stage status, and the cited
+        evidence behind each finding. Best answer to 'show me the project' or
         'what should we do today'. Falls back to the Markdown action list where UI isn't supported."""
         def go():
             res, day = _full(project_dir, as_of)
@@ -128,7 +129,9 @@ def main() -> None:
         name="panel-tracker",
         extensions=[apps],
         instructions=(
-            "Specialist agents for data center electrical panel procurement, from design approval to invoice. "
+            "Panel Tracker: specialist agents for data center electrical panel procurement, from design approval to "
+            "invoice. Whenever the user mentions a Panel Tracker project by name (e.g. 'alpha', 'eval_holdout_2'), a "
+            "panel ID (e.g. P-04) or asks about panels, submittals, releases, receipts or invoices, use these tools. "
             "Projects are named (e.g. 'alpha'); call list_projects to see them, and pass the name as project_dir "
             "(a folder path also works). The as_of date defaults to the date the project is set on. "
             "For an overview or 'what should we do today', call dashboard (interactive) or action_list. Use run_all "
@@ -139,9 +142,22 @@ def main() -> None:
             "decide when the agent is not sure. Pass as_of=YYYY-MM-DD to fix 'today' for deadlines."),
     )
 
+    @server.prompt(title="Panel Tracker: what to do today")
+    def today(project: str = "alpha") -> str:
+        """Open the Panel Tracker dashboard for a project and summarise what the team should do today."""
+        return (f"Use the panel-tracker dashboard tool for project '{project}'. Then, in two or three sentences, "
+                "say what the team should do first today and how much money is on hold.")
+
+    @server.prompt(title="Panel Tracker: explain a panel")
+    def explain_panel(panel: str = "P-04", project: str = "alpha") -> str:
+        """Show everything Panel Tracker knows about one panel, with its cited evidence."""
+        return (f"Use panel-tracker's panel_status tool for panel '{panel}' in project '{project}', then explain "
+                "in plain language what is blocking it and who must act, quoting the cited evidence.")
+
     @server.tool()
     def list_projects() -> CallToolResult:
-        """The projects available by name (each is one PO's folder of documents), with the date each is set on."""
+        """Panel Tracker projects available by name (e.g. 'alpha', 'eval_holdout_2'): each is one purchase order's
+        folder of procurement documents for data center electrical panels, with the date it is set on."""
         def go():
             rows = []
             for name, d in _projects().items():
