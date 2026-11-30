@@ -1,0 +1,130 @@
+{
+  "as_of": "2026-10-03",
+  "panels": {
+    "PNL-001": {
+      "release": "NOT_SUBMITTED",
+      "missing_approvals": [
+        "engineer_of_record",
+        "owner"
+      ],
+      "commitment": "NOT_COMMITTED",
+      "deviations": [],
+      "receipt": "NOT_SHIPPED",
+      "release_by": "2026-11-26",
+      "slack_days": 54
+    },
+    "PNL-002": {
+      "release": "RELEASABLE",
+      "missing_approvals": [],
+      "commitment": "ON_TRACK",
+      "deviations": [],
+      "receipt": "SHIPPED_NOT_RECEIVED"
+    },
+    "PNL-003": {
+      "release": "RELEASABLE",
+      "missing_approvals": [],
+      "commitment": "ON_TRACK",
+      "deviations": [],
+      "receipt": "SHIPPED_NOT_RECEIVED"
+    },
+    "PNL-004": {
+      "release": "RELEASABLE",
+      "missing_approvals": [],
+      "commitment": "ON_TRACK",
+      "deviations": [],
+      "receipt": "RECEIVED"
+    },
+    "PNL-005": {
+      "release": "RELEASABLE",
+      "missing_approvals": [],
+      "commitment": "ON_TRACK",
+      "deviations": [],
+      "receipt": "RECEIVED_WITH_EXCEPTION"
+    },
+    "PNL-006": {
+      "release": "ON_HOLD",
+      "missing_approvals": [
+        "engineer_of_record",
+        "owner"
+      ],
+      "commitment": "NOT_COMMITTED",
+      "deviations": [],
+      "receipt": "NOT_SHIPPED",
+      "release_by": "2026-09-25",
+      "slack_days": -8
+    },
+    "PNL-007": {
+      "release": "RELEASABLE",
+      "missing_approvals": [],
+      "commitment": "AT_RISK",
+      "deviations": [],
+      "receipt": "RECEIVED"
+    },
+    "PNL-008": {
+      "release": "RELEASABLE",
+      "missing_approvals": [],
+      "commitment": "ON_TRACK",
+      "deviations": [],
+      "receipt": "RECEIVED"
+    }
+  },
+  "invoice_lines": [
+    {
+      "invoice": "INV-1001",
+      "panel_id": "PNL-002",
+      "flags": [
+        "BILLED_BEFORE_ALLOWED"
+      ],
+      "decision": "HOLD"
+    },
+    {
+      "invoice": "INV-1001",
+      "panel_id": "PNL-003",
+      "flags": [
+        "BILLED_BEFORE_ALLOWED"
+      ],
+      "decision": "HOLD"
+    },
+    {
+      "invoice": "INV-1001",
+      "panel_id": "PNL-004",
+      "flags": [],
+      "decision": "APPROVE"
+    },
+    {
+      "invoice": "INV-1001",
+      "panel_id": "PNL-005",
+      "flags": [],
+      "decision": "APPROVE"
+    },
+    {
+      "invoice": "INV-1001",
+      "panel_id": "PNL-007",
+      "flags": [],
+      "decision": "APPROVE"
+    },
+    {
+      "invoice": "INV-1001",
+      "panel_id": "PNL-008",
+      "flags": [],
+      "decision": "APPROVE"
+    },
+    {
+      "invoice": "INV-1002",
+      "panel_id": "PNL-002",
+      "flags": [
+        "DUPLICATE"
+      ],
+      "decision": "REJECT"
+    }
+  ],
+  "bill_rule": "on_receipt",
+  "messiness": {
+    "ranges": true,
+    "xlsx": true,
+    "image_receipt": "PNL-004"
+  },
+  "image_text": {
+    "delivery_receipt_PNL-004_photo.png": "SITE DELIVERY RECEIPT\nPO 4500-EVAL-HOLDOUT-5-ELEC\nItem: PNL-004  Serial: SN-005004  Qty: 1\nExceptions: none\nReceived by: M. Costa (Site Receiver)  Date: 2027-01-25\nSignature: [signature]"
+  }
+}

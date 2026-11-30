@@ -1,0 +1,189 @@
+{
+  "as_of": "2026-10-22",
+  "panels": {
+    "P-01": {
+      "release": "RELEASABLE",
+      "missing_approvals": [],
+      "commitment": "AT_RISK",
+      "deviations": [],
+      "receipt": "NOT_SHIPPED"
+    },
+    "P-02": {
+      "release": "RELEASABLE",
+      "missing_approvals": [],
+      "commitment": "ON_TRACK",
+      "deviations": [
+        "aic_ka"
+      ],
+      "receipt": "RECEIVED"
+    },
+    "P-03": {
+      "release": "NOT_SUBMITTED",
+      "missing_approvals": [
+        "engineer_of_record",
+        "owner"
+      ],
+      "commitment": "NOT_COMMITTED",
+      "deviations": [],
+      "receipt": "NOT_SHIPPED",
+      "release_by": "2026-12-24",
+      "slack_days": 63
+    },
+    "P-04": {
+      "release": "RELEASABLE",
+      "missing_approvals": [],
+      "commitment": "AT_RISK",
+      "deviations": [],
+      "receipt": "NOT_SHIPPED"
+    },
+    "P-05": {
+      "release": "RELEASABLE",
+      "missing_approvals": [],
+      "commitment": "AT_RISK",
+      "deviations": [],
+      "receipt": "RECEIVED"
+    },
+    "P-06": {
+      "release": "RELEASABLE",
+      "missing_approvals": [],
+      "commitment": "AT_RISK",
+      "deviations": [],
+      "receipt": "RECEIVED"
+    },
+    "P-07": {
+      "release": "RELEASABLE",
+      "missing_approvals": [],
+      "commitment": "ON_TRACK",
+      "deviations": [],
+      "receipt": "PARTIALLY_RECEIVED"
+    },
+    "P-08": {
+      "release": "RELEASABLE",
+      "missing_approvals": [],
+      "commitment": "ON_TRACK",
+      "deviations": [
+        "aic_ka"
+      ],
+      "receipt": "RECEIVED"
+    },
+    "P-09": {
+      "release": "RELEASABLE",
+      "missing_approvals": [],
+      "commitment": "ON_TRACK",
+      "deviations": [],
+      "receipt": "RECEIVED"
+    },
+    "P-10": {
+      "release": "RELEASABLE",
+      "missing_approvals": [],
+      "commitment": "ON_TRACK",
+      "deviations": [
+        "aic_ka"
+      ],
+      "receipt": "RECEIVED"
+    },
+    "P-11": {
+      "release": "ON_HOLD",
+      "missing_approvals": [
+        "engineer_of_record",
+        "owner"
+      ],
+      "commitment": "NOT_COMMITTED",
+      "deviations": [],
+      "receipt": "NOT_SHIPPED",
+      "release_by": "2026-10-02",
+      "slack_days": -20
+    },
+    "P-12": {
+      "release": "RELEASABLE",
+      "missing_approvals": [],
+      "commitment": "ON_TRACK",
+      "deviations": [],
+      "receipt": "NOT_SHIPPED"
+    },
+    "P-13": {
+      "release": "RELEASABLE",
+      "missing_approvals": [],
+      "commitment": "ON_TRACK",
+      "deviations": [],
+      "receipt": "RECEIVED"
+    },
+    "P-14": {
+      "release": "ON_HOLD",
+      "missing_approvals": [
+        "engineer_of_record",
+        "owner"
+      ],
+      "commitment": "COMMITTED_NOT_RELEASED",
+      "deviations": [],
+      "receipt": "NOT_SHIPPED",
+      "release_by": "2026-11-06",
+      "slack_days": 15
+    }
+  },
+  "invoice_lines": [
+    {
+      "invoice": "INV-1001",
+      "panel_id": "P-02",
+      "flags": [],
+      "decision": "APPROVE"
+    },
+    {
+      "invoice": "INV-1001",
+      "panel_id": "P-06",
+      "flags": [],
+      "decision": "APPROVE"
+    },
+    {
+      "invoice": "INV-1001",
+      "panel_id": "P-07",
+      "flags": [],
+      "decision": "APPROVE"
+    },
+    {
+      "invoice": "INV-1001",
+      "panel_id": "P-08",
+      "flags": [
+        "PRICE_MISMATCH"
+      ],
+      "decision": "HOLD"
+    },
+    {
+      "invoice": "INV-1001",
+      "panel_id": "P-09",
+      "flags": [],
+      "decision": "APPROVE"
+    },
+    {
+      "invoice": "INV-1001",
+      "panel_id": "P-10",
+      "flags": [],
+      "decision": "APPROVE"
+    },
+    {
+      "invoice": "INV-1001",
+      "panel_id": "P-13",
+      "flags": [],
+      "decision": "APPROVE"
+    }
+  ],
+  "bill_rule": "on_shipment",
+  "messiness": {
+    "ranges": true,
+    "xlsx": true,
+    "image_receipt": "P-02",
+    "co": [
+      [
+        "price",
+        "P-13"
+      ],
+      [
+        "date",
+        "P-06"
+      ]
+    ]
+  },
+  "image_text": {
+    "delivery_receipt_P-02_photo.png": "SITE DELIVERY RECEIPT\nPO 4500-EVAL-DEV-4-ELEC\nItem: P-02  Serial: SN-104002  Qty: 1\nExceptions: none\nReceived by: A. Banerjee (Site Receiver)  Date: 2027-01-24\nSignature: [signature]"
+  }
+}

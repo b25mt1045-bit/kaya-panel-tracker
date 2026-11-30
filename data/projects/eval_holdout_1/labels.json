@@ -1,0 +1,138 @@
+{
+  "as_of": "2026-09-23",
+  "panels": {
+    "PNL-001": {
+      "release": "NOT_SUBMITTED",
+      "missing_approvals": [
+        "engineer_of_record",
+        "owner"
+      ],
+      "commitment": "NOT_COMMITTED",
+      "deviations": [],
+      "receipt": "NOT_SHIPPED",
+      "release_by": "2026-09-23",
+      "slack_days": 0
+    },
+    "PNL-002": {
+      "release": "RELEASABLE",
+      "missing_approvals": [],
+      "commitment": "ON_TRACK",
+      "deviations": [],
+      "receipt": "RECEIVED"
+    },
+    "PNL-003": {
+      "release": "RELEASABLE",
+      "missing_approvals": [],
+      "commitment": "AT_RISK",
+      "deviations": [],
+      "receipt": "RECEIVED"
+    },
+    "PNL-004": {
+      "release": "RELEASABLE",
+      "missing_approvals": [],
+      "commitment": "AT_RISK",
+      "deviations": [
+        "bus"
+      ],
+      "receipt": "RECEIVED_WITH_EXCEPTION"
+    },
+    "PNL-005": {
+      "release": "RELEASABLE",
+      "missing_approvals": [],
+      "commitment": "ON_TRACK",
+      "deviations": [],
+      "receipt": "SHIPPED_NOT_RECEIVED"
+    },
+    "PNL-006": {
+      "release": "ON_HOLD",
+      "missing_approvals": [
+        "engineer_of_record",
+        "owner"
+      ],
+      "commitment": "NOT_COMMITTED",
+      "deviations": [],
+      "receipt": "NOT_SHIPPED",
+      "release_by": "2026-11-24",
+      "slack_days": 62
+    },
+    "PNL-007": {
+      "release": "RELEASABLE",
+      "missing_approvals": [],
+      "commitment": "ON_TRACK",
+      "deviations": [],
+      "receipt": "SHIPPED_NOT_RECEIVED"
+    },
+    "PNL-008": {
+      "release": "ON_HOLD",
+      "missing_approvals": [
+        "engineer_of_record",
+        "owner"
+      ],
+      "commitment": "NOT_COMMITTED",
+      "deviations": [],
+      "receipt": "NOT_SHIPPED",
+      "release_by": "2026-09-26",
+      "slack_days": 3
+    },
+    "PNL-009": {
+      "release": "RELEASABLE",
+      "missing_approvals": [],
+      "commitment": "ON_TRACK",
+      "deviations": [
+        "aic_ka"
+      ],
+      "receipt": "RECEIVED"
+    },
+    "PNL-010": {
+      "release": "RELEASABLE",
+      "missing_approvals": [],
+      "commitment": "ON_TRACK",
+      "deviations": [
+        "aic_ka"
+      ],
+      "receipt": "NOT_SHIPPED"
+    }
+  },
+  "invoice_lines": [
+    {
+      "invoice": "INV-1001",
+      "panel_id": "PNL-002",
+      "flags": [],
+      "decision": "APPROVE"
+    },
+    {
+      "invoice": "INV-1001",
+      "panel_id": "PNL-003",
+      "flags": [],
+      "decision": "APPROVE"
+    },
+    {
+      "invoice": "INV-1001",
+      "panel_id": "PNL-004",
+      "flags": [],
+      "decision": "APPROVE"
+    },
+    {
+      "invoice": "INV-1001",
+      "panel_id": "PNL-005",
+      "flags": [
+        "BILLED_BEFORE_ALLOWED"
+      ],
+      "decision": "HOLD"
+    },
+    {
+      "invoice": "INV-1001",
+      "panel_id": "PNL-007",
+      "flags": [
+        "BILLED_BEFORE_ALLOWED",
+        "PRICE_MISMATCH"
+      ],
+      "decision": "HOLD"
+    }
+  ],
+  "bill_rule": "on_receipt",
+  "messiness": {
+    "ranges": true,
+    "xlsx": true
+  }
+}
