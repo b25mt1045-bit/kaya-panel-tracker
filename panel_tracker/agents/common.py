@@ -291,4 +291,8 @@ def serve(name: str, instructions: str, analyze_fn: Callable[..., AgentResult]) 
 
 def cli(analyze_fn: Callable[..., AgentResult], argv: list[str]) -> None:
     """`python -m panel_tracker.agents.<name> <project_dir> [as_of]` prints the AgentResult as JSON."""
-    print(json.dumps(analyze_fn(argv[0], None, argv[1] if len(argv) > 1 else None).model_dump(mode="json"), indent=2))
+    try:
+        res = analyze_fn(argv[0], None, argv[1] if len(argv) > 1 else None)
+    except llm.ConfigError as e:
+        raise SystemExit(f"Setup error: {e}")
+    print(json.dumps(res.model_dump(mode="json"), indent=2))

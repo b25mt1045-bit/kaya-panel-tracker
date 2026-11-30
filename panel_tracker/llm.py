@@ -55,12 +55,20 @@ M = TypeVar("M", bound=BaseModel)
 _client = None
 
 
+class ConfigError(RuntimeError):
+    """Setup problem (e.g. no API key): never retried, never silently turned into 'could not read'."""
+
+
 def client():
     global _client
     if _client is None:
         if PROVIDER == "gemini":
             from google import genai
             from google.genai import types
+
+            if not (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")):
+                raise ConfigError("GEMINI_API_KEY is not set. Copy .env.example to .env and paste a free key from "
+                                  "https://aistudio.google.com/apikey")
 
             # reads GEMINI_API_KEY; the timeout stops a stalled free-tier request from hanging a run forever
             _client = genai.Client(http_options=types.HttpOptions(timeout=TIMEOUT_S * 1000))
@@ -102,8 +110,10 @@ def _call(model: str, system: str | None, parts: list, output_model: type[M], st
                     model = m
                     break
                 except Exception as e:
-                    # retry rate limits, overloads and timeouts; other API errors (bad request, auth) fail fast
-                    if isinstance(e, errors.APIError) and e.code not in (429, 500, 503):
+                    # retry only what is temporary: rate limits, overloads, timeouts, dropped connections
+                    transient = (e.code in (429, 500, 503) if isinstance(e, errors.APIError) else
+                                 any(k in type(e).__name__ for k in ("Timeout", "Connect", "Protocol")))
+                    if not transient:
                         raise
                     quota = "exceeded your current quota" in str(e)
                     if attempt == 3 or (quota and attempt >= 1):
@@ -153,6 +163,8 @@ def _safe(stats: RunStats, fn):
     """API errors become None (handed to a person), with the error named in run stats."""
     try:
         return fn()
+    except ConfigError:
+        raise
     except Exception as e:
         note = f"llm_error:{type(e).__name__}"
         if note not in stats.models:

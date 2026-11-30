@@ -10,7 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 
-from . import actions
+from . import actions, llm
 from .agents import approval, commitment, invoice, receiving
 from .schema import AgentResult
 
@@ -59,7 +59,10 @@ def main() -> None:
     ap.add_argument("--json")
     ap.add_argument("--as-of", help="YYYY-MM-DD used as 'today' for deadlines (default: today)")
     a = ap.parse_args()
-    res = run(a.project_dir, a.as_of)
+    try:
+        res = run(a.project_dir, a.as_of)
+    except llm.ConfigError as e:
+        raise SystemExit(f"Setup error: {e}")
     print(summary(res))
     if a.json:
         with open(a.json, "w") as f:
