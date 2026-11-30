@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 
+from . import actions
 from .agents import approval, commitment, invoice, receiving
 from .schema import AgentResult
 
@@ -25,6 +26,7 @@ def run(project_dir: str, as_of: str | None = None) -> AgentResult:
     inv.unresolved = sorted(set(a.unresolved + c.unresolved + rc.unresolved + inv.unresolved))
     for k in ("model_calls", "tokens_in", "tokens_out", "cache_read_tokens", "cost_usd", "latency_ms"):
         setattr(inv.run_stats, k, sum(getattr(x.run_stats, k) for x in (a, c, rc, inv)))
+    inv.run_stats.models = sorted({m for x in (a, c, rc, inv) for m in x.run_stats.models})
     inv.agent = "pipeline"
     return inv
 
@@ -39,14 +41,10 @@ def summary(res: AgentResult) -> str:
         rb = f"{rb} ({slack[pid]:+d}d)" if rb else "-"
         out.append(f"{pid:<9}{s(st.release):<15}{rb:<20}{s(st.commitment):<24}{s(st.compliance):<11}"
                    f"{s(st.receipt):<25}{bill}")
-    def urgency(f):  # overdue releases (negative slack), then invoices on hold (today), then deadlines, then the rest
-        if f.check == "release" and slack.get(f.panel_id) is not None:
-            return slack[f.panel_id]
-        return 0 if f.agent == "invoice" else 10_000
-
-    human = sorted((f for f in res.findings if f.needs_human), key=urgency)
-    out.append(f"\n{len(human)} item(s) need a person, most urgent first:")
-    out += [f"  [{f.human_role}] {f.panel_id or '-'}: {f.question_for_human or f.reason}" for f in human]
+    todo = actions.build(res)
+    held = sum(a.money_on_hold or 0 for a in todo)
+    out.append(f"\nAction list: {len(todo)} item(s), USD {held:,.0f} on hold, most urgent first:")
+    out.append(actions.render(todo))
     rs = res.run_stats
     out.append(f"\nmodels: {', '.join(rs.models) or 'none (all cached)'} | calls {rs.model_calls} | "
                f"cost ${rs.cost_usd:.4f} | model time {rs.latency_ms / 1000:.1f}s")

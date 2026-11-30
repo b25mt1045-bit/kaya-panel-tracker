@@ -130,9 +130,15 @@ def analyze(project_dir: str, upstream: AgentResult | None = None, as_of: str | 
                     action=f"{decision.value} this line", force_human=decision != PD.APPROVE)
         f.id = f"{AGENT}:{ln.invoice_number}:{pid}"
         r.findings.append(f)
-        st.billing = StageState(status=f.status, citations=f.citations, confidence=f.confidence,
-                                detail={"decision": decision.value, "flags": [x.value for x in flags],
-                                        "invoice": ln.invoice_number, "amount": ln.amount})
+        line = {"invoice": ln.invoice_number, "amount": ln.amount, "decision": decision.value,
+                "flags": [x.value for x in flags], "finding_id": f.id}
+        prev = st.billing.detail.get("lines", []) if st.billing else []
+        worst = {"REJECT": 2, "HOLD": 1, "APPROVE": 0}
+        if st.billing is None or worst[decision.value] > worst[st.billing.detail["decision"]]:
+            st.billing = StageState(status=f.status, citations=f.citations, confidence=f.confidence,
+                                    detail={"decision": decision.value, "flags": line["flags"],
+                                            "invoice": ln.invoice_number, "amount": ln.amount})
+        st.billing.detail["lines"] = prev + [line]  # every line billed for this panel; the stage shows the worst
         seen.setdefault(pid, (ln, line_cite))
 
     if po and po.po_total and billed_total > po.po_total:
