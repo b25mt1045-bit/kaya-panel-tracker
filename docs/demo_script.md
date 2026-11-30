@@ -38,7 +38,7 @@ Judges score accuracy 40 · customer value 30 · trust 20 · build 10. Every sce
 ## Scene 3: "What do I do today?" (0:50 to 1:50) [customer value]
 
 **Screen:** Claude Desktop. Type:
-> `Show me the panel-tracker dashboard for /…/data/projects/alpha as of 2026-12-30. What should the team do today?`
+> `Show me the panel-tracker dashboard for alpha. What should the team do today?`
 
 The interactive dashboard appears in the chat: money on hold, ranked actions, and every panel's status. (If it doesn't render, ask for the action_list instead: same content, as a formatted table.)
 
@@ -72,7 +72,7 @@ Or simply click the P-04 card in the dashboard: both findings open with their qu
 ## Scene 5: A project it has never seen (2:45 to 3:55) [accuracy]
 
 **Screen:** Finder on `eval_holdout_2`: show different file types (an Excel log, a phone photo of a receipt, a change order). Then type:
-> `Run panel-tracker's action_list on /…/data/projects/eval_holdout_2 with as_of 2026-12-28.`
+> `Now show me the dashboard for eval_holdout_2.`
 
 **Point at:**
 1. **Different wording:** tags are `PNL-001`, the log is an Excel file that says "No Exceptions Taken" and "Make Corrections Noted", one transmittal covers "PNL-007, PNL-008", and PNL-002's first revision was rejected and superseded. It still works, because nothing about our test projects is built in.

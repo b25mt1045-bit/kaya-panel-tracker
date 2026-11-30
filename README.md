@@ -61,6 +61,8 @@ uv run panel-tracker
 
 Each specialist is also its own standalone server: `panel-tracker-approval`, `panel-tracker-commitment`, `panel-tracker-receiving` and `panel-tracker-invoice`, each with `analyze`, `panel_status` and `explain`.
 
+Projects can be named instead of given as paths: `project_dir="alpha"` looks in `data/projects` (or `PANEL_TRACKER_PROJECTS_DIR`), `list_projects` shows what's there, and a project's `project.json` can set the date it is viewed as of. In chat: *"Show me the panel-tracker dashboard for alpha."*
+
 For Claude Desktop, copy the `panel-tracker` entry from [`claude_desktop_config.example.json`](claude_desktop_config.example.json) into `~/Library/Application Support/Claude/claude_desktop_config.json`, set the absolute path and your key, and restart Desktop.
 
 Every tool replies with readable Markdown (tables, status dots, quoted evidence) for the chat, plus the same result as structured JSON for other agents. Errors come back as a readable message with `{"error": "..."}`, never a stack trace.
