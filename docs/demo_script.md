@@ -38,7 +38,9 @@ Judges score accuracy 40 · customer value 30 · trust 20 · build 10. Every sce
 ## Scene 3: "What do I do today?" (0:50 to 1:50) [customer value]
 
 **Screen:** Claude Desktop. Type:
-> `Use panel-tracker's action_list on /…/data/projects/alpha with as_of 2026-12-30. What should the team do today on the panelboard order?`
+> `Show me the panel-tracker dashboard for /…/data/projects/alpha as of 2026-12-30. What should the team do today?`
+
+The interactive dashboard appears in the chat: money on hold, ranked actions, and every panel's status. (If it doesn't render, ask for the action_list instead: same content, as a formatted table.)
 
 **Point at, top to bottom:**
 1. **P-09, overdue:** still missing Engineer of Record and Owner approval, and its release-by date passed 56 days ago. P-06, P-08 and P-07 follow, also late.
@@ -54,7 +56,7 @@ Judges score accuracy 40 · customer value 30 · trust 20 · build 10. Every sce
 **Screen:** type:
 > `Explain why P-04's invoice is on hold. Show the evidence.`
 
-Amber calls `explain` on `invoice:INV-1001:P-04`. Point at the four citations:
+Or simply click the P-04 card in the dashboard: both findings open with their quotes. Point at the four citations:
 - `purchase_order.pdf p2`: *"Supplier may invoice each panel only upon signed receipt of that panel at site."*
 - `advance_shipping_notice.pdf p1`: *"P-04 | SN-007004 | 2026-12-05"* (the supplier says it shipped on 5 December)
 - `invoice_INV-1001.pdf p1`: the P-04 line, USD 26,500

@@ -204,3 +204,20 @@ def test_alpha_action_list_order_and_merge():
     p04 = [a for a in todo if a.panel_id == "P-04" and a.role == "site_receiver"]
     assert len(p04) == 1 and p04[0].money_on_hold == 26500 and p04[0].due == "now"  # merged, money shown
     assert all(a.citations for a in todo)  # every action carries its evidence
+
+
+def test_markdown_and_dashboard_views():
+    from panel_tracker import actions, render, server
+
+    labels = json.loads((PROJECTS / "alpha" / "labels.json").read_text())
+    res = pipeline.run(str(PROJECTS / "alpha"), labels["as_of"])
+    todo = actions.build(res)
+    md = render.actions_md(todo, res.project_id, labels["as_of"])
+    assert "$26,500 on hold" in md and "| 1 |" in md
+    assert "🔴 deviates" in render.panels_md(res)
+    p04 = next(f for f in res.findings if f.id == "invoice:INV-1001:P-04")
+    assert "upon signed receipt" in render.finding_md(p04) and "✅ verified" in render.finding_md(p04)
+    d = server.dashboard_data(res, todo, labels["as_of"])
+    assert d["money_on_hold"] == 26500 and len(d["panels"]) == 12
+    assert all(fid in d["findings"] for a in d["actions"] for fid in a["findings"])  # every card opens its evidence
+    json.dumps(d)  # the UI payload must serialise

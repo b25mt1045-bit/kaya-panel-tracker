@@ -52,6 +52,7 @@ uv run panel-tracker
 
 | Tool | What it does |
 |---|---|
+| `dashboard(project_dir, as_of?)` | Interactive view inside Claude Desktop (MCP Apps): money on hold, ranked actions, every panel's stage chips; click anything for its cited evidence. Falls back to the Markdown action list elsewhere |
 | `action_list(project_dir, as_of?)` | Ranked to-do list with owners, due dates, money on hold, and citations |
 | `run_all(project_dir, as_of?)` | All four specialists in order; full per-panel state |
 | `approval_release`, `supplier_commitment`, `site_receiving`, `invoice_reconciliation` | One specialist; each takes optional `upstream` (another specialist's result) and `as_of` |
@@ -62,7 +63,7 @@ Each specialist is also its own standalone server: `panel-tracker-approval`, `pa
 
 For Claude Desktop, copy the `panel-tracker` entry from [`claude_desktop_config.example.json`](claude_desktop_config.example.json) into `~/Library/Application Support/Claude/claude_desktop_config.json`, set the absolute path and your key, and restart Desktop.
 
-Errors come back as `{"error": "..."}` the calling agent can read, never as a stack trace.
+Every tool replies with readable Markdown (tables, status dots, quoted evidence) for the chat, plus the same result as structured JSON for other agents. Errors come back as a readable message with `{"error": "..."}`, never a stack trace.
 
 ## What an answer looks like
 

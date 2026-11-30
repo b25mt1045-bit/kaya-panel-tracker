@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Panel Tracker</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: var(--color-background-primary, light-dark(#ffffff, #1f1e1d));
+    --bg2: var(--color-background-secondary, light-dark(#f6f5f2, #2a2927));
+    --fg: var(--color-text-primary, light-dark(#1f1e1d, #f3f1ec));
+    --muted: var(--color-text-secondary, light-dark(#6b6862, #a8a49c));
+    --line: var(--color-border-primary, light-dark(#e4e1da, #3a3835));
+    --radius: var(--border-radius-md, 10px);
+    --font: var(--font-sans, ui-sans-serif, -apple-system, "Segoe UI", system-ui, sans-serif);
+    --mono: var(--font-mono, ui-monospace, "SF Mono", Menlo, monospace);
+    --green: light-dark(#1f7a4d, #5cc392); --green-bg: light-dark(#e3f4ea, #17372a);
+    --amber: light-dark(#9a5b00, #f0b45c); --amber-bg: light-dark(#fdf1dc, #3b2c14);
+    --red: light-dark(#b3261e, #ff8a80); --red-bg: light-dark(#fce4e2, #42201d);
+    --grey: light-dark(#6b6862, #a8a49c); --grey-bg: light-dark(#efede8, #2f2e2b);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px; font: 14px/1.45 var(--font); color: var(--fg); background: var(--bg); }
+  h1 { font-size: 18px; margin: 0; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 22px 0 8px; }
+  .sub { color: var(--muted); font-size: 12.5px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }
+  .kpi { background: var(--bg2); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; }
+  .kpi b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+  .kpi span { color: var(--muted); font-size: 12px; }
+  .kpi.red b { color: var(--red); } .kpi.amber b { color: var(--amber); }
+  .actions { display: flex; flex-direction: column; gap: 6px; }
+  .act { display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; align-items: start; text-align: left; width: 100%;
+         font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius);
+         padding: 9px 12px; cursor: pointer; }
+  .act:hover, .act.sel { border-color: var(--fg); }
+  .rank { color: var(--muted); font-variant-numeric: tabular-nums; padding-top: 1px; }
+  .meta { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 3px; align-items: center; }
+  .money { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .chip { display: inline-block; border-radius: 999px; padding: 1px 8px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+  .g { color: var(--green); background: var(--green-bg); } .a { color: var(--amber); background: var(--amber-bg); }
+  .r { color: var(--red); background: var(--red-bg); } .n { color: var(--grey); background: var(--grey-bg); }
+  .role { color: var(--muted); font-size: 12px; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 11.5px; color: var(--muted); font-weight: 600; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+  td { padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  td .chip { cursor: pointer; } td .chip:hover { outline: 1px solid currentColor; }
+  .pid { font-weight: 600; white-space: nowrap; }
+  .ev { margin-top: 18px; background: var(--bg2); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
+  .ev h3 { margin: 0 0 6px; font-size: 15px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .ask { margin: 10px 0; padding: 8px 10px; border-left: 3px solid var(--amber); background: var(--bg); border-radius: 6px; }
+  .conf { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .bar { width: 70px; height: 6px; border-radius: 3px; background: var(--grey-bg); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--green); }
+  blockquote { margin: 8px 0; padding: 8px 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+  blockquote q { font-family: var(--mono); font-size: 12.5px; quotes: none; }
+  blockquote div { margin-top: 4px; font-size: 12px; color: var(--muted); }
+  .ok { color: var(--green); font-weight: 600; } .late { color: var(--red); font-weight: 600; font-size: 12.5px; } .warn { color: var(--amber); font-weight: 600; }
+  .foot { margin-top: 18px; color: var(--muted); font-size: 12px; }
+  .empty { color: var(--muted); padding: 30px 0; text-align: center; }
+  button.more { font: inherit; font-size: 12.5px; color: var(--muted); background: none; border: 0; cursor: pointer; padding: 6px 0; }
+  @media (max-width: 640px) { .kpis { grid-template-columns: repeat(2, 1fr); } .hide-sm { display: none; } }
+</style>
+</head>
+<body>
+<div id="app"><div class="empty">Loading project…</div></div>
+<script>
+"use strict";
+// ---- tiny DOM helper: text only, so document content can never inject markup ----
+function el(tag, attrs, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") n.className = v; else if (k === "onclick") n.addEventListener("click", v); else n.setAttribute(k, v);
+  }
+  for (const k of kids.flat()) if (k != null && k !== false) n.append(k.nodeType ? k : String(k));
+  return n;
+}
+const GREEN = ["RELEASABLE","ON_TRACK","COMPLIES","RECEIVED","OK","APPROVE"];
+const AMBER = ["ON_HOLD","AT_RISK","RECEIVED_WITH_EXCEPTION","PARTIALLY_RECEIVED","SHIPPED_NOT_RECEIVED","MISSING","UNCERTAIN","HOLD"];
+const GREY = ["NOT_COMMITTED","NOT_SHIPPED"];
+const tone = s => GREEN.includes(s) ? "g" : AMBER.includes(s) ? "a" : GREY.includes(s) ? "n" : "r";
+const words = s => String(s || "").replaceAll("_", " ").toLowerCase();
+const chip = (s, extra) => el("span", { class: "chip " + tone(s), ...(extra || {}) }, words(s));
+const usd = x => "$" + Math.round(x || 0).toLocaleString("en-US");
+const STAGES = [["release","Release"],["commitment","Supplier"],["compliance","Spec"],["receipt","Site receipt"],["billing","Billing"]];
+
+let data = null, selected = [], showAll = false;  // selected: finding ids shown in the evidence panel
+
+function findingFor(panel, stage) {
+  const pref = { release: "release", commitment: "commitment", receipt: "receipt", compliance: "compliance:", billing: "line:" }[stage];
+  const hits = Object.entries(data.findings).filter(([, f]) => f.panel === panel && (f.check || "").startsWith(pref));
+  hits.sort((a, b) => (b[1].needs_human - a[1].needs_human));
+  return hits.length ? hits[0][0] : null;
+}
+
+function evidence(id) {
+  const f = data.findings[id];
+  if (!f) return el("div", { class: "ev" }, el("div", { class: "sub" }, "No finding recorded for this cell: nothing to act on."));
+  const pct = Math.round(f.confidence * 100);
+  return el("div", { class: "ev" },
+    el("h3", {}, f.panel || "Project", chip(f.status),
+      el("span", { class: "conf" }, "confidence", el("span", { class: "bar" }, el("i", { style: `width:${pct}%` })), f.confidence.toFixed(2))),
+    el("div", {}, f.reason),
+    f.needs_human && f.ask ? el("div", { class: "ask" }, el("b", {}, (f.role || "Someone") + " to decide: "), f.ask) : null,
+    f.citations.length ? el("div", { class: "sub", style: "margin-top:10px" }, "Evidence (each quote checked against its source)") : null,
+    f.citations.map(c => el("blockquote", {},
+      el("q", {}, c.quote),
+      el("div", {}, c.file + (c.page ? ` · page ${c.page}` : "") + (c.photo ? " · read from a photo/scan" : "") + " · ",
+        c.verified ? el("span", { class: "ok" }, "✓ verified") : el("span", { class: "warn" }, "not verified")))));
+}
+
+function pick(ids) { selected = [].concat(ids).filter(Boolean); render(); document.getElementById("ev")?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+
+function render() {
+  const d = data, c = d.counts;
+  const acts = showAll ? d.actions : d.actions.slice(0, 6);
+  const root = el("div", {},
+    el("h1", {}, "Panel Tracker · ", d.project),
+    el("div", { class: "sub" }, `As of ${d.as_of} · ${c.panels} panels · every finding cites the document it came from`),
+    el("div", { class: "kpis" },
+      el("div", { class: "kpi" + (d.money_on_hold ? " red" : "") }, el("b", {}, usd(d.money_on_hold)), el("span", {}, "invoices on hold")),
+      el("div", { class: "kpi" + (c.overdue ? " red" : "") }, el("b", {}, c.overdue), el("span", {}, "releases overdue")),
+      el("div", { class: "kpi amber" }, el("b", {}, c.actions), el("span", {}, "actions for people")),
+      el("div", { class: "kpi" + (c.at_risk ? " amber" : "") }, el("b", {}, c.at_risk), el("span", {}, "panels with a problem"))),
+    el("h2", {}, "What to do today"),
+    acts.length ? el("div", { class: "actions" }, acts.map(a => {
+      const late = a.days_left != null && a.days_left < 0;
+      const when = late ? el("span", { class: "chip r" }, `${-a.days_left}d overdue`)
+        : a.due === "now" ? el("span", { class: "chip a" }, "today")
+        : a.due ? el("span", { class: "chip n" }, `by ${a.due} · ${a.days_left}d`) : null;
+      const isSel = selected.length && a.findings.every(f => selected.includes(f));
+      return el("button", { class: "act" + (isSel ? " sel" : ""), onclick: () => pick(a.findings) },
+        el("span", { class: "rank" }, a.rank),
+        el("span", {}, el("div", { class: "meta" }, el("span", { class: "role" }, a.role), el("b", {}, a.panel || ""), when), a.do),
+        el("span", { class: "money" }, a.money ? usd(a.money) : ""));
+    })) : el("div", { class: "sub" }, "Nothing needs a person right now."),
+    d.actions.length > 6 ? el("button", { class: "more", onclick: () => { showAll = !showAll; render(); } },
+      showAll ? "Show fewer" : `Show all ${d.actions.length} actions`) : null,
+    selected.length ? el("div", { id: "ev" }, selected.map(evidence)) : null,
+    el("h2", {}, "Every panel"),
+    el("table", {},
+      el("thead", {}, el("tr", {}, el("th", {}, "Panel"), STAGES.map(([, t]) => el("th", {}, t)), el("th", { class: "hide-sm" }, "Release by"))),
+      el("tbody", {}, d.panels.map(p => el("tr", {},
+        el("td", { class: "pid" }, p.id),
+        STAGES.map(([k]) => {
+          const s = p[k];
+          if (!s) return el("td", {}, el("span", { class: "sub" }, "–"));
+          const label = k === "billing" && s.detail && s.detail.decision ? s.detail.decision : s.status;
+          return el("td", {}, chip(label, { onclick: () => pick(findingFor(p.id, k)), title: words(s.status) }));
+        }),
+        el("td", { class: "hide-sm " + (p.release && p.release.detail && p.release.detail.slack_days < 0 ? "late" : "sub") },
+          p.release && p.release.detail && p.release.detail.release_by
+          ? `${p.release.detail.release_by} (${p.release.detail.slack_days >= 0 ? "+" : ""}${p.release.detail.slack_days}d)` : ""))))),
+    d.unresolved.length ? el("div", { class: "foot" }, "Not verified, so not guessed: " + d.unresolved.join(" · ")) : null,
+    el("div", { class: "foot" }, `Click any action or status for its evidence. Models: ${d.run.models.join(", ") || "cached results"} · ` +
+      `${d.run.calls} model call(s) · $${(d.run.cost_usd || 0).toFixed(4)}`));
+  document.getElementById("app").replaceChildren(root);
+}
+
+function show(result) {
+  const sc = result && result.structuredContent;
+  if (sc && sc.error) { document.getElementById("app").replaceChildren(el("div", { class: "empty" }, sc.error)); return; }
+  if (!sc || !sc.panels) return;
+  data = sc;
+  selected = (data.actions[0] && data.actions[0].findings) || [];
+  render();
+}
+
+// ---- MCP Apps host protocol (JSON-RPC over postMessage) ----
+let nextId = 1; const pending = new Map();
+const send = m => window.parent.postMessage({ jsonrpc: "2.0", ...m }, "*");
+const request = (method, params) => new Promise((resolve, reject) => {
+  const id = nextId++; pending.set(id, { resolve, reject }); send({ id, method, params });
+});
+function applyHost(ctx) {
+  if (!ctx) return;
+  if (ctx.theme) document.documentElement.style.colorScheme = ctx.theme;
+  const vars = ctx.styles && ctx.styles.variables;
+  if (vars) for (const [k, v] of Object.entries(vars)) document.documentElement.style.setProperty(k, v);
+}
+window.addEventListener("message", e => {
+  const m = e.data;
+  if (!m || m.jsonrpc !== "2.0") return;
+  if (m.id != null && pending.has(m.id)) {
+    const p = pending.get(m.id); pending.delete(m.id); m.error ? p.reject(m.error) : p.resolve(m.result); return;
+  }
+  if (m.method === "ui/notifications/tool-result") show(m.params);
+  else if (m.method === "ui/notifications/host-context-changed") applyHost(m.params);
+  else if (m.method === "ui/resource-teardown" && m.id != null) send({ id: m.id, result: {} });
+});
+const sendSize = () => send({ method: "ui/notifications/size-changed",
+  params: { width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight } });
+new ResizeObserver(sendSize).observe(document.body);
+
+if (window.__PREVIEW__) show({ structuredContent: window.__PREVIEW__ });  // local preview without a host
+else if (window.parent !== window) request("ui/initialize", {
+  protocolVersion: "2026-01-26", appInfo: { name: "panel-tracker-dashboard", version: "0.1.0" },
+  appCapabilities: { availableDisplayModes: ["inline"] },
+}).then(r => { applyHost(r && r.hostContext); send({ method: "ui/notifications/initialized", params: {} }); sendSize(); })
+  .catch(() => send({ method: "ui/notifications/initialized", params: {} }));
+</script>
+</body>
+</html>
