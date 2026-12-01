@@ -62,7 +62,7 @@ Or simply click the P-04 card in the dashboard: both findings open with their qu
 - `invoice_INV-1001.pdf p1`: the P-04 line, USD 26,500
 - no signed delivery receipt for P-04
 
-**Then switch to the PDF viewer:** open `purchase_order.pdf` page 2 and highlight the same sentence. (This is the trust moment: the quote really is there.)
+**Then click "View source"** under the `purchase_order.pdf` quote: page 2 of the real PDF opens inside the dashboard with that sentence highlighted. (This is the trust moment: the quote really is there, without leaving the chat.) If there is time, also open a receipt photo or a spreadsheet row the same way.
 
 **Say:**
 > "Every quote is checked against the source document before the agent may use it. If the model makes up a quote, or puts it on the wrong page, the fact is dropped and a person is asked instead. Here the clause says billing needs a signed receipt, the supplier shipped P-04, nobody on site signed for it, so the 26,500 dollars waits and the site receiver is asked to check."
@@ -79,7 +79,8 @@ Or simply click the P-04 card in the dashboard: both findings open with their qu
 2. **Split shipment:** PNL-009 shipped in two sections; only one was signed for, so **USD 29,400 is held** until the site confirms the second.
 3. **Duplicate charge:** "Reject the PNL-002 charge on invoice INV-1002: PNL-002 was already billed on invoice INV-1001."
 4. **Change order:** PNL-004 was invoiced at a higher price than the PO, but a change order raised it. The agent applies the change and **approves** the line, where a naive check would wrongly flag it.
-5. **Photo receipt:** PNL-002's receipt is a phone photo, read with vision. It's accepted, but at lower confidence the site receiver is asked to confirm the signature.
+5. **Photo receipt:** PNL-002's receipt is a phone photo, read with vision. It's accepted, but at lower confidence the site receiver is asked to confirm the signature.laide
+6. 
 
 **Say:**
 > "When it's sure, it answers. When the evidence is weaker, like a phone photo, it still answers but asks a person to confirm. It never invents a vendor, a panel or a date."

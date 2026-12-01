@@ -12,12 +12,15 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+from typing import Annotated
 
 from mcp_types import CallToolResult, TextContent
+from pydantic import Field
 
-from . import actions, pipeline, render
+from . import actions, pipeline, render, sources
 from .agents import approval, commitment, invoice, receiving
 from .agents.common import as_of_date, resolve
+from .ids import panel_key
 from .runlog import log_run
 from .schema import AgentResult
 
@@ -28,8 +31,45 @@ _last: dict[str, AgentResult] = {}
 PROJECTS_DIR = Path(os.getenv("PANEL_TRACKER_PROJECTS_DIR", Path(__file__).resolve().parents[1] / "data" / "projects"))
 
 
+# Hand-written real-style test projects (data/realdoc) are listed too, after the generated ones.
+REALDOC_DIR = Path(__file__).resolve().parents[1] / "data" / "realdoc"
+
+
 def _projects() -> dict[str, Path]:
-    return {d.name.lower(): d for d in sorted(PROJECTS_DIR.iterdir()) if d.is_dir()} if PROJECTS_DIR.is_dir() else {}
+    out = {}
+    for root in (PROJECTS_DIR, REALDOC_DIR):
+        if root.is_dir():
+            out |= {d.name.lower(): d for d in sorted(root.iterdir()) if d.is_dir() and d.name.lower() not in out}
+    return out
+
+
+def _project_order(name: str) -> tuple:
+    """Demo first, then the real-style projects, then the evaluation sets."""
+    return (name != "alpha", name.startswith("eval_"), name)
+
+
+def complete_value(arg: str, typed: str, project: str | None) -> list[str]:
+    """Suggestions for a prompt argument, filtered by what has been typed (any part of the name matches)."""
+    t = typed.strip().lower().replace(" ", "").replace("-", "").replace("_", "")
+    norm = lambda v: v.lower().replace(" ", "").replace("-", "").replace("_", "")
+    if arg == "project":  # search the name and the project's description
+        found = []
+        for name in sorted(_projects(), key=_project_order):
+            meta = _projects()[name] / "project.json"
+            desc = json.loads(meta.read_text()).get("description", "") if meta.exists() else ""
+            if t in norm(name) or t in norm(desc):
+                found.append(name)
+        return found[:100]
+    if arg == "panel":
+        try:
+            key, _ = _resolve(project or "alpha", None)
+        except ValueError:
+            return []
+        res = _last.get(key)  # panels are only known once the project has been read; never run the agents here
+        pool = list(res.panels) if res else []
+        k = panel_key(typed)  # "p1", "Panel 1" -> P-01
+        return [v for v in pool if t in norm(v) or (k is not None and panel_key(v) == k)][:100]
+    return []
 
 
 def _resolve(project: str, as_of: str | None) -> tuple[str, str | None]:
@@ -77,6 +117,28 @@ def _full(project_dir: str, as_of: str | None) -> tuple[AgentResult, str | None]
     return res, as_of
 
 
+def picker_data() -> dict:
+    """Every project for the in-chat picker, grouped; money on hold only for projects already opened this session."""
+    out = []
+    for name in sorted(_projects(), key=_project_order):
+        d = _projects()[name]
+        meta = json.loads((d / "project.json").read_text()) if (d / "project.json").exists() else {}
+        group = ("Demo" if name == "alpha" else "Real-style paperwork" if d.parent == REALDOC_DIR
+                 else "Evaluation sets")
+        res = _last.get(str(d.resolve()))
+        out.append({"name": name, "group": group, "description": meta.get("description", ""),
+                    "as_of": meta.get("as_of"), "supplier": meta.get("supplier"),
+                    "opened": res is not None, "panels": len(res.panels) if res else None,
+                    "money_on_hold": sum(a.money_on_hold or 0 for a in actions.build(res)) if res else None})
+    return {"picker": out}
+
+
+def picker_md(data: dict) -> str:
+    rows = [f"| `{p['name']}` | {p['group']} | {p['description']} |" for p in data["picker"]]
+    return ("**Panel Tracker projects** (say e.g. *show the dashboard for alpha*):\n\n| project | kind | about |\n"
+            "|---|---|---|\n" + "\n".join(rows))
+
+
 def dashboard_data(res: AgentResult, todo: list[actions.Action], as_of: str | None) -> dict:
     """Everything the dashboard draws, already computed: the UI makes no model or tool calls."""
     stages = ("release", "commitment", "compliance", "receipt", "billing")
@@ -114,15 +176,34 @@ def main() -> None:
                            title="Panel Tracker dashboard", prefers_border=False)
 
     @apps.tool(resource_uri=UI_URI, name="dashboard", title="Panel Tracker dashboard")
-    def dashboard(project_dir: str, as_of: str | None = None) -> CallToolResult:
+    def dashboard(project_dir: str | None = None, as_of: str | None = None) -> CallToolResult:
         """Panel Tracker dashboard for a data center panelboard procurement project (named, e.g. 'alpha'; see
         list_projects): money on hold, the ranked action list, every panel's stage status, and the cited
         evidence behind each finding. Best answer to 'show me the project' or
-        'what should we do today'. Falls back to the Markdown action list where UI isn't supported."""
+        'what should we do today'. Call it with no project_dir to show a searchable project picker. Falls back
+        to the Markdown action list where UI isn't supported."""
         def go():
+            if not (project_dir or "").strip():
+                data = picker_data()
+                return _reply(picker_md(data), data)
             res, day = _full(project_dir, as_of)
             todo = actions.build(res)
             return _reply(render.actions_md(todo, res.project_id, day), dashboard_data(res, todo, day))
+        return _safe(go)
+
+    @apps.tool(resource_uri=UI_URI, name="source_page", title="Panel Tracker: source page", visibility=["app"])
+    def source_page(project_dir: str, file: str, page: int | None = None, quote: str = "") -> CallToolResult:
+        """The cited page of a project document with the quote highlighted (used by the dashboard's source viewer)."""
+        def go():
+            try:
+                key, _ = _resolve(project_dir, None)
+            except ValueError:  # a project opened by folder path: the dashboard only knows its folder name
+                key = next((k for k in _last if Path(k).name.lower() == project_dir.lower()), None)
+                if key is None:
+                    raise
+            v = sources.source_view(key, file, page, quote)
+            where = f"{file}, page {v['page']}" + (" (quote highlighted)" if v["found"] else "")
+            return _reply(where, v)
         return _safe(go)
 
     @apps.tool(resource_uri=UI_URI, name="panel_status", title="Panel Tracker: one panel")
@@ -157,14 +238,34 @@ def main() -> None:
             "decide when the agent is not sure. Pass as_of=YYYY-MM-DD to fix 'today' for deadlines."),
     )
 
+    @server.completion()
+    async def suggest(ref, argument, context):
+        from mcp_types import Completion
+        project = (context.arguments or {}).get("project") if context else None
+        vals = complete_value(argument.name, argument.value or "", project)
+        return Completion(values=vals, total=len(vals), has_more=False)
+
     @server.prompt(title="Panel Tracker: what to do today")
-    def today(project: str = "alpha") -> str:
+    def today(project: Annotated[str, Field(
+            description="Project name, e.g. alpha. Leave empty to pick from a searchable list")] = "") -> str:
         """Open the Panel Tracker dashboard for a project and summarise what the team should do today."""
+        if not project.strip():
+            return ("Call the panel-tracker dashboard tool with no project_dir to show the project picker, and ask "
+                    "me which project to open. Do not pick one yourself.")
         return (f"Use the panel-tracker dashboard tool for project '{project}'. Then, in two or three sentences, "
                 "say what the team should do first today and how much money is on hold.")
 
+    @server.prompt(title="Panel Tracker: choose a project")
+    def choose_project() -> str:
+        """Show every Panel Tracker project in a searchable list and open the one you click."""
+        return ("Call the panel-tracker dashboard tool with no project_dir to show the project picker, and ask me "
+                "which project to open. Do not pick one yourself.")
+
     @server.prompt(title="Panel Tracker: explain a panel")
-    def explain_panel(panel: str = "P-04", project: str = "alpha") -> str:
+    def explain_panel(
+        panel: Annotated[str, Field(description="Panel tag, e.g. P-04 (suggested once the project has been opened)")] = "P-04",
+        project: Annotated[str, Field(description="Project name, e.g. alpha (start typing to search)")] = "alpha",
+    ) -> str:
         """Show everything Panel Tracker knows about one panel, with its cited evidence."""
         return (f"Use panel-tracker's panel_status tool for panel '{panel}' in project '{project}', then explain "
                 "in plain language what is blocking it and who must act, quoting the cited evidence.")

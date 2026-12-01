@@ -121,11 +121,29 @@ The harness compares every agent answer with each project's ground truth and rep
 
 | Run | Checks correct | Citations verified | Confident wrong |
 |---|---|---|---|
-| Holdout, 6 projects, live Gemini | 386 / 386 | 549 / 549 | 0 |
+| Holdout, 6 projects, live Gemini (re-run 2026-12-01, after the real-document fixes) | 386 / 386 | 545 / 545 | 0 |
 | Alpha (demo project), live Gemini | 72 / 72 | 70 / 70 | 0 |
 | Dev, 6 projects, rules only (model stubbed) | 393 / 393 | 469 / 469 | 0 |
 
-Measured 2026-11-30. The project timelines were later made fully consistent (nothing dated after "today"), which changed dates but not any expected status; the latest report is in [`eval/report_holdout.md`](eval/report_holdout.md).
+Measured 2026-11-30, holdout re-run 2026-12-01 on the current code (free-tier quota left only `gemini-3.1-flash-lite`, the smallest fallback model, and it still scored 386 / 386). The project timelines were later made fully consistent (nothing dated after "today"), which changed dates but not any expected status; the latest report is in [`eval/report_holdout.md`](eval/report_holdout.md).
+
+### Real-document test
+
+Our generator writes tidy, uniform paperwork, and judges will bring their own. So we also hand-wrote two projects in the style of real job paperwork, in [`data/realdoc`](data/realdoc). Neither came from the generator, and each answer key was written before its first run.
+- **Kestrel Ridge:** tags like `LP-2A`, NET/MCN/R&R review codes, "LP-2A & 2B" shorthand, ratings in amps, "Cu"/"UL67" shorthand, lead times only in an email, a freight line, a phone photo of a multi-panel ticket.
+- **Harlow Gap:** a Procore-style submittal export, an image-only scanned acknowledgement, billing on shipment, 208V and 480V ratings, a site receiving log with initials.
+
+| Project | Blind (first run) | After fixing what it found |
+|---|---|---|
+| Kestrel Ridge | 31 / 44 | 44 / 44 (citations 91 / 91) |
+| Harlow Gap (written after the Kestrel fixes, run unseen) | **18 / 41** | 40 / 41 (citations 81 / 81) |
+
+The blind scores are the honest measure: unfamiliar conventions do break the agents. Every miss came from a general cause, such as a freight line read as a panel, spec shorthand, or a spec giving different ratings by voltage. Each was fixed in code with a test, never by special-casing a project. When the agents were unsure they mostly handed the question to a person rather than guess. Even in the blind Harlow run, 106 of 114 citations verified.
+
+```bash
+uv run python -m panel_tracker.pipeline data/realdoc/harlow_gap --as-of 2027-01-12 --json runs/harlow.json
+uv run python data/realdoc/grade.py runs/harlow.json expected_harlow.json
+```
 
 Tests (no API key needed) cover the ID matching, citation verifier, schema chaining and the whole pipeline against ground truth with a stand-in for the model:
 
@@ -176,6 +194,7 @@ panel_tracker/
   server.py             combined MCP server
 data/generator/         synthetic project generator
 data/projects/          alpha (demo), eval_dev_*, eval_holdout_*
+data/realdoc/           hand-written real-style test projects, answer keys and grader
 eval/run_eval.py        evaluation harness and reports
 tests/                  unit and end-to-end tests
 docs/                   build plan, strategy, demo script
@@ -183,7 +202,7 @@ docs/                   build plan, strategy, demo script
 
 ## Limitations
 
-- Accuracy is measured on synthetic projects. Real documents will be messier, and when the agents can't verify something they abstain rather than guess.
+- Accuracy is measured on synthetic projects, plus two hand-written real-style projects (see [Real-document test](#real-document-test)). Unseen conventions lowered blind accuracy to 18/41 on the second one, so expect misses on new paperwork. When the agents can't verify something they abstain rather than guess.
 - The delivery deadline maths assumes 7 days of transit from factory to site (`TRANSIT_DAYS`); a carrier estimate would replace it.
 - The free Gemini tier is slow under load and has small daily quotas.
 - The Claude provider path is implemented but has not been run live.

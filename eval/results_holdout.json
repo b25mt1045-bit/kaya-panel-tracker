@@ -18,7 +18,7 @@
         "commitment",
         "correct",
         0.95,
-        true
+        false
       ],
       [
         "deviations",
@@ -294,7 +294,7 @@
         "commitment",
         "correct",
         0.95,
-        false
+        true
       ],
       [
         "deviations",
@@ -423,15 +423,15 @@
         false
       ]
     ],
-    "citations": 90,
-    "citations_verified": 90,
+    "citations": 89,
+    "citations_verified": 89,
     "run_stats": {
       "model_calls": 9,
-      "tokens_in": 8891,
-      "tokens_out": 10456,
+      "tokens_in": 9089,
+      "tokens_out": 10602,
       "cache_read_tokens": 0,
       "cost_usd": 0.0,
-      "latency_ms": 57020,
+      "latency_ms": 153912,
       "models": [
         "gemini-3.1-flash-lite"
       ]
@@ -794,11 +794,11 @@
     "citations_verified": 88,
     "run_stats": {
       "model_calls": 7,
-      "tokens_in": 8796,
-      "tokens_out": 10715,
+      "tokens_in": 8933,
+      "tokens_out": 10793,
       "cache_read_tokens": 0,
       "cost_usd": 0.0,
-      "latency_ms": 28658,
+      "latency_ms": 110127,
       "models": [
         "gemini-3.1-flash-lite"
       ]
@@ -1094,7 +1094,7 @@
         "commitment",
         "correct",
         0.95,
-        true
+        false
       ],
       [
         "deviations",
@@ -1163,15 +1163,15 @@
         true
       ]
     ],
-    "citations": 82,
-    "citations_verified": 82,
+    "citations": 79,
+    "citations_verified": 79,
     "run_stats": {
-      "model_calls": 10,
-      "tokens_in": 9720,
-      "tokens_out": 9816,
+      "model_calls": 5,
+      "tokens_in": 4113,
+      "tokens_out": 7368,
       "cache_read_tokens": 0,
       "cost_usd": 0.0,
-      "latency_ms": 145457,
+      "latency_ms": 81539,
       "models": [
         "gemini-3.1-flash-lite"
       ]
@@ -1690,11 +1690,11 @@
     "citations_verified": 122,
     "run_stats": {
       "model_calls": 7,
-      "tokens_in": 11593,
-      "tokens_out": 15355,
+      "tokens_in": 11730,
+      "tokens_out": 15467,
       "cache_read_tokens": 0,
       "cost_usd": 0.0,
-      "latency_ms": 34004,
+      "latency_ms": 264741,
       "models": [
         "gemini-3.1-flash-lite"
       ]
@@ -2105,11 +2105,11 @@
     "citations_verified": 96,
     "run_stats": {
       "model_calls": 8,
-      "tokens_in": 9779,
-      "tokens_out": 10716,
+      "tokens_in": 9918,
+      "tokens_out": 10804,
       "cache_read_tokens": 0,
       "cost_usd": 0.0,
-      "latency_ms": 33410,
+      "latency_ms": 377940,
       "models": [
         "gemini-3.1-flash-lite"
       ]
@@ -2418,11 +2418,11 @@
     "citations_verified": 71,
     "run_stats": {
       "model_calls": 8,
-      "tokens_in": 8368,
-      "tokens_out": 8172,
+      "tokens_in": 8505,
+      "tokens_out": 8237,
       "cache_read_tokens": 0,
       "cost_usd": 0.0,
-      "latency_ms": 41135,
+      "latency_ms": 148930,
       "models": [
         "gemini-3.1-flash-lite"
       ]

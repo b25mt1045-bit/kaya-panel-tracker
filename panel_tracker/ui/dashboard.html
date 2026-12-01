@@ -82,6 +82,27 @@
   .step .num { position: absolute; top: 8px; right: 10px; color: var(--muted); font-size: 11px; }
   .step .stage { font-weight: 600; font-size: 13px; }
   .step .facts { font-size: 12px; color: var(--muted); }
+  .search { width: 100%; font: inherit; font-size: 15px; padding: 10px 12px; margin: 14px 0 4px; color: var(--fg);
+            background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); }
+  .search:focus { outline: none; border-color: var(--fg); }
+  .projects { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+  .proj { text-align: left; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line);
+          border-radius: var(--radius); padding: 10px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
+  .proj:hover, .proj:focus { border-color: var(--fg); outline: none; }
+  .proj b { font-size: 14px; } .proj .sub { font-size: 12px; }
+  .hdr { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .src { margin: 8px 0 4px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); overflow: hidden; }
+  .src-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 10px;
+             border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+  .src-scroll { max-height: 560px; overflow: auto; background: var(--grey-bg); }
+  .src-page { position: relative; margin: 0 auto; }
+  .src-page img { display: block; width: 100%; height: auto; }
+  .hl { position: absolute; background: rgba(255, 214, 10, .38); outline: 2px solid #f5b800; border-radius: 2px;
+        animation: pulse 1.6s ease-out 2; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(245,184,0,.7); } 100% { box-shadow: 0 0 0 12px rgba(245,184,0,0); } }
+  .src-lines { font: 12px/1.5 var(--mono); padding: 8px 0; white-space: pre-wrap; }
+  .src-lines div { padding: 0 10px; } .src-lines .hit { background: rgba(255, 214, 10, .38); outline: 1px solid #f5b800; }
+  .src-note { padding: 6px 10px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); }
   @media (max-width: 640px) { .steps { grid-template-columns: 1fr; } }
   @media (max-width: 640px) { .kpis { grid-template-columns: repeat(2, 1fr); } .hide-sm { display: none; } }
 </style>
@@ -131,10 +152,54 @@ function evidence(id) {
     el("div", {}, f.reason),
     f.needs_human && f.ask ? el("div", { class: "ask" }, el("b", {}, (f.role || "Someone") + " to decide: "), f.ask) : null,
     f.citations.length ? el("div", { class: "sub", style: "margin-top:10px" }, "Evidence (each quote checked against its source)") : null,
-    f.citations.map(c => el("blockquote", {},
-      el("q", {}, c.quote),
-      el("div", {}, c.file + (c.page ? ` · page ${c.page}` : "") + (c.photo ? " · read from a photo/scan" : "") + " · ",
-        c.verified ? el("span", { class: "ok" }, "✓ verified") : el("span", { class: "warn" }, "not verified")))));
+    f.citations.map((c, i) => {
+      const key = id + "|" + i;
+      return [el("blockquote", {},
+        el("q", {}, c.quote),
+        el("div", {}, c.file + (c.page ? ` · page ${c.page}` : "") + (c.photo ? " · read from a photo/scan" : "") + " · ",
+          c.verified ? el("span", { class: "ok" }, "✓ verified") : el("span", { class: "warn" }, "not verified"), " · ",
+          el("a", { href: "#", onclick: e => { e.preventDefault(); toggleSource(key, c); } },
+            srcOpen === key ? "Hide source" : "View source"))),
+        srcOpen === key ? sourceView(key) : null];
+    }));
+}
+
+// ---- source viewer: the cited page itself, with the quote highlighted (app-only tool source_page) ----
+let srcOpen = null; const srcCache = {};
+async function toggleSource(key, c) {
+  if (srcOpen === key) { srcOpen = null; render(); return; }
+  srcOpen = key;
+  if (!srcCache[key] || srcCache[key].error) {
+    srcCache[key] = { loading: true }; render();
+    try {
+      const args = { project_dir: data.project, file: c.file, page: c.page, quote: c.quote };
+      const r = window.__PREVIEW_SOURCE__ ? await window.__PREVIEW_SOURCE__(args)
+              : await request("tools/call", { name: "source_page", arguments: args });
+      const sc = r && (r.structuredContent || r.structured_content);
+      srcCache[key] = sc && !sc.error ? sc : { error: (sc && sc.error) || "The source could not be loaded." };
+    } catch (e) {
+      srcCache[key] = { error: "This chat app did not let the dashboard fetch the page." };
+    }
+  }
+  render();
+  requestAnimationFrame(() => document.querySelector(".hl, .src-lines .hit")?.scrollIntoView({ block: "center", behavior: "smooth" }));
+}
+function sourceView(key) {
+  const v = srcCache[key] || {};
+  if (v.loading) return el("div", { class: "src" }, el("div", { class: "src-note" }, "Opening the page…"));
+  if (v.error) return el("div", { class: "src" }, el("div", { class: "src-note" }, v.error));
+  const where = `${v.file} · page ${v.page} of ${v.pages}`;
+  const status = v.found ? el("span", { class: "ok" }, "quote highlighted on the page")
+    : v.scanned ? el("span", {}, "photo / scan: the quote was checked against a transcript of this image")
+    : el("span", { class: "warn" }, "quote not located on this page image");
+  const body = v.kind === "image"
+    ? el("div", { class: "src-scroll" }, el("div", { class: "src-page" }, el("img", { src: v.image, alt: where }),
+        (v.boxes || []).map(b => el("i", { class: "hl", style:
+          `left:${(b.x * 100 - .4).toFixed(2)}%;top:${(b.y * 100 - .3).toFixed(2)}%;width:${(b.w * 100 + .8).toFixed(2)}%;height:${(b.h * 100 + .6).toFixed(2)}%` }))))
+    : el("div", { class: "src-scroll" }, el("div", { class: "src-lines" },
+        v.lines.map((ln, i) => el("div", { class: (v.hits || []).includes(i) ? "hit" : "" }, ln || " "))));
+  return el("div", { class: "src" },
+    el("div", { class: "src-bar" }, el("b", {}, where), status), body);
 }
 
 function pick(ids) { selected = [].concat(ids).filter(Boolean); render(); document.getElementById("ev")?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
@@ -166,7 +231,8 @@ const btn = (label, onclick, primary) => el("button", { class: "btn" + (primary 
 
 function header(d, c) {
   return [
-    el("h1", {}, "Panel Tracker · ", d.project),
+    el("div", { class: "hdr" }, el("h1", {}, "Panel Tracker · ", d.project),
+      btn("Switch project", () => ask("Show the panel-tracker project picker (dashboard with no project) and let me choose."))),
     el("div", { class: "sub" }, `As of ${d.as_of} · ${c.panels} panels · every finding cites the document it came from`),
     el("div", { class: "kpis" },
       el("div", { class: "kpi" + (d.money_on_hold ? " red" : "") }, el("b", {}, usd(d.money_on_hold)), el("span", {}, "invoices on hold (USD)")),
@@ -274,6 +340,7 @@ function panelView(d, pid) {
 }
 
 function render() {
+  if (!data && projects) return renderPicker();  // a button press while the picker is showing
   const d = data, c = d.counts;
   const root = el("div", {}, header(d, c), view ? panelView(d, view) : dashboard(d),
     d.unresolved.length ? el("div", { class: "foot" }, "Not verified, so not guessed: " + d.unresolved.join(" · ")) : null,
@@ -282,9 +349,38 @@ function render() {
   document.getElementById("app").replaceChildren(root);
 }
 
+// ---- project picker: dashboard called with no project ----
+let projects = null, query = "";
+const fold = s => String(s || "").toLowerCase().replace(/[\s_-]+/g, "");
+function projectCards() {
+  const q = fold(query);
+  const hits = projects.filter(p => fold(p.name).includes(q) || fold(p.description).includes(q) || fold(p.group).includes(q));
+  if (!hits.length) return [el("div", { class: "sub", style: "padding:14px 0" }, `No project matches “${query}”.`)];
+  const groups = [...new Set(hits.map(p => p.group))];
+  return groups.map(g => [el("h2", {}, g), el("div", { class: "projects" }, hits.filter(p => p.group === g).map(p =>
+    el("button", { class: "proj", onclick: () => ask(`Show me the panel-tracker dashboard for ${p.name}.`) },
+      el("b", {}, p.name),
+      p.description ? el("span", { class: "sub" }, p.description) : null,
+      el("span", { class: "sub" }, [p.as_of ? `as of ${p.as_of}` : "", p.opened ? `${p.panels} panels · ${usd(p.money_on_hold)} on hold` : ""]
+        .filter(Boolean).join(" · ")))))]);
+}
+function renderPicker() {
+  const list = el("div", { id: "plist" }, projectCards());
+  const box = el("input", { class: "search", type: "search", placeholder: "Search projects: name, supplier, what it shows…",
+                            "aria-label": "Search projects", value: query });
+  box.addEventListener("input", () => { query = box.value; document.getElementById("plist").replaceChildren(...projectCards().flat()); });
+  box.addEventListener("keydown", e => { if (e.key === "Enter") document.querySelector("#plist .proj")?.click(); });
+  document.getElementById("app").replaceChildren(el("div", {},
+    el("h1", {}, "Panel Tracker · choose a project"),
+    el("div", { class: "sub" }, `${projects.length} projects · type to search, Enter or click to open`),
+    box, toastEl(), list));
+  box.focus();
+}
+
 function show(result) {
   const sc = result && result.structuredContent;
   if (sc && sc.error) { document.getElementById("app").replaceChildren(el("div", { class: "empty" }, sc.error)); return; }
+  if (sc && sc.picker) { projects = sc.picker; data = null; renderPicker(); return; }
   if (!sc || !sc.panels) return;
   data = sc;
   view = sc.focus || null;  // panel_status opens straight on its panel

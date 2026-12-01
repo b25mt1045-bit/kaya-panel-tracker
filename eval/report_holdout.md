@@ -14,7 +14,7 @@ Projects: eval_holdout_0, eval_holdout_1, eval_holdout_2, eval_holdout_3, eval_h
 | **all** | 386 | 386 | 0 | 0 | 100.0% | 100.0% |
 
 **Confident wrong answers** (wrong and not sent to a person): 0
-**Citations verified** (quote found on the cited page): 549/549 (100.0%)
+**Citations verified** (quote found on the cited page): 545/545 (100.0%)
 
 Calibration (answered checks only):
 
@@ -25,4 +25,4 @@ Calibration (answered checks only):
 | 0.60-0.85 | 3 | 100.0% |
 
 Models: gemini-3.1-flash-lite
-Per project (mean): 8.2 model calls, $0.0000, 56.6s model time (includes free-tier rate-limit waits; cached calls cost nothing and are not counted).
+Per project (mean): 7.3 model calls, $0.0000, 189.5s model time (includes free-tier rate-limit waits; cached calls cost nothing and are not counted).

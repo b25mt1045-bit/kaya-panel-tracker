@@ -155,3 +155,32 @@ def test_requirement_scoped_by_voltage():
 def test_receipt_tag_drops_section_words():
     from panel_tracker.agents.receiving import _tag
     assert _tag("MDP-1 split 1 of 2") == "MDP-1" and _tag("DP-1A Section 2 of 2") == "DP-1A" and _tag("PNL 2HA") == "PNL 2HA"
+
+
+def test_project_suggestions_search_name_and_description():
+    from panel_tracker.server import complete_value
+    assert complete_value("project", "", None)[0] == "alpha"
+    assert complete_value("project", "kest", None) == ["kestrel_ridge"]
+    assert set(complete_value("project", "real", None)) == {"kestrel_ridge", "harlow_gap"}
+    assert complete_value("panel", "4", "no_such_project") == []
+
+
+def test_dashboard_without_project_lists_projects():
+    from panel_tracker.server import picker_data, picker_md
+    d = picker_data()
+    names = [p["name"] for p in d["picker"]]
+    assert names[0] == "alpha" and {"kestrel_ridge", "harlow_gap"} <= set(names)
+    assert {p["group"] for p in d["picker"]} == {"Demo", "Real-style paperwork", "Evaluation sets"}
+    assert "`alpha`" in picker_md(d)
+
+
+def test_source_view_highlights_and_stays_in_project():
+    from pathlib import Path
+    from panel_tracker.sources import source_view
+    alpha = Path(__file__).resolve().parents[1] / "data" / "projects" / "alpha"
+    v = source_view(alpha, "purchase_order.pdf", 2, "Supplier may invoice each panel only upon signed receipt of that panel at site.")
+    assert v["found"] and len(v["boxes"]) == 1 and all(0 <= b["x"] and b["x"] + b["w"] <= 1.0001 for b in v["boxes"])
+    t = source_view(alpha, "submittal_log.csv", 1, "26 24 16-004 | 0 | P-04")
+    assert t["kind"] == "text" and t["found"]
+    with pytest.raises(ValueError):
+        source_view(alpha, "../../../README.md", 1, "x")
