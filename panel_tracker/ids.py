@@ -49,17 +49,28 @@ def expand_tags(raw: str) -> list[str]:
 
     A range expands only when both ends parse with the same prefix and suffix and
     span at most 50 panels; otherwise the text is kept as-is for matching to reject.
+    Log shorthand borrows from the tag before it: "LP-2A & 2B" -> LP-2A, LP-02B and
+    "LP-2A/B" -> LP-2A, LP-02B.
     """
-    out = []
-    for item in re.split(r"\s*(?:,|;|&|\band\b)\s*", str(raw).strip()):
+    out, prev = [], None
+    for item in re.split(r"\s*(?:,|;|&|/|\band\b)\s*", str(raw).strip()):
         if not item:
+            continue
+        if prev and re.fullmatch(r"\d+[A-Za-z]{0,2}", item):  # "2B" after "LP-2A"
+            k = panel_key(item)
+            out.append(str(PanelKey(prev.prefix, k.number, k.suffix)))
+            continue
+        if prev and prev.suffix and re.fullmatch(r"[A-Za-z]{1,2}", item):  # "B" after "LP-2A"
+            out.append(str(PanelKey(prev.prefix, prev.number, item.upper())))
             continue
         ends = _RANGE.split(item)
         if len(ends) == 2:
             a, b = panel_key(ends[0]), panel_key(ends[1])
             if a and b and a.prefix == b.prefix and a.suffix == b.suffix and 0 <= b.number - a.number <= 50:
                 out += [str(PanelKey(a.prefix, n, a.suffix)) for n in range(a.number, b.number + 1)]
+                prev = b
                 continue
+        prev = panel_key(item) if re.match(r"\s*[A-Za-z]", item) else None
         out.append(item)
     return out
 

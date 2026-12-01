@@ -24,4 +24,4 @@ Calibration (answered checks only):
 | 0.85-0.95 | 36 | 100.0% |
 
 Models: gemini-3.1-flash-lite
-Per project (mean): 4.0 model calls, $0.0000, 59.6s model time (includes free-tier rate-limit waits; cached calls cost nothing and are not counted).
+Per project (mean): 3.0 model calls, $0.0000, 47.4s model time (includes free-tier rate-limit waits; cached calls cost nothing and are not counted).

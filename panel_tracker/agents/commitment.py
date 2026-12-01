@@ -32,6 +32,20 @@ class Requirement(BaseModel):
     min_number: float | None  # for ratings stated as "not less than"
     text: str | None  # short value, e.g. "copper", "NEMA 1"
     cite: Cite
+    applies_to: str | None = None  # e.g. "208Y/120V panelboards" when the spec limits it to one class; None = all
+
+
+_VOLTS = re.compile(r"\d{3}\s*Y\s*/\s*\d{3}", re.I)
+
+
+def applies(req: Requirement, proposed_voltage: str | None) -> bool:
+    """A requirement scoped to a voltage class ("208Y/120V panelboards") only binds panels of that voltage."""
+    want = _VOLTS.search(req.applies_to or "")
+    if not want:
+        return True
+    norm = lambda v: re.sub(r"\s", "", v.group(0)).upper()
+    have = _VOLTS.search(proposed_voltage or "")
+    return have is None or norm(want) == norm(have)  # unknown voltage: check it rather than skip it
 
 
 class SpecExtract(BaseModel):
@@ -61,8 +75,15 @@ class AckExtract(BaseModel):
     notes: str | None
 
 
-def _norm(s: str) -> str:
-    return re.sub(r"[^a-z0-9/]+", " ", s.lower()).strip()
+# Standard trade shorthand, so "Cu" matches "copper" and "NEMA 1" matches "Type 1".
+_SYNONYMS = {"cu": "copper", "al": "aluminum", "aluminium": "aluminum"}
+
+
+def _tokens(s: str) -> list[str]:
+    s = re.sub(r"\b(ul|nema|type)\s*(\d+\w*)", r"\1\2", s.lower())  # "UL 67" -> "ul67"
+    s = re.sub(r"(\d)\s*v(olts?)?\b", r"\1", s)  # "480Y/277 V" -> "480y/277"
+    toks = [_SYNONYMS.get(t, t) for t in re.findall(r"[a-z0-9/]+", s)]
+    return [re.sub(r"^nema(\d)", r"type\1", t) for t in toks]
 
 
 def compare(req: Requirement, proposed) -> str:
@@ -72,8 +93,10 @@ def compare(req: Requirement, proposed) -> str:
         return CP.COMPLIES.value if float(proposed) >= req.min_number else CP.DEVIATES.value
     if req.text is None:
         return CP.UNCERTAIN.value
-    a, b = _norm(req.text), _norm(str(proposed))
-    return CP.COMPLIES.value if a in b or b in a else CP.DEVIATES.value
+    a, b = _tokens(req.text), _tokens(str(proposed))
+    sa, sb = f" {' '.join(a)} ", f" {' '.join(b)} "  # whole-token match: "type1" must not match "type12"
+    ok = bool(a and b) and (sa in sb or sb in sa or set(a) <= set(b) or set(b) <= set(a))
+    return CP.COMPLIES.value if ok else CP.DEVIATES.value
 
 
 def analyze(project_dir: str, upstream: AgentResult | None = None, as_of: str | None = None) -> AgentResult:
@@ -90,7 +113,9 @@ def analyze(project_dir: str, upstream: AgentResult | None = None, as_of: str | 
 
     spec = llm.extract(SpecExtract, "Extract the required ratings for the equipment: system voltage, short-circuit "
                        "(AIC) rating in kA as min_number, enclosure type, bus material (text, e.g. 'copper'), and "
-                       "listing standard. Quote the sentence for each.", p.of("specification"), p.stats) \
+                       "listing standard. If the spec gives different values for different classes of equipment (e.g. by "
+                       "voltage), return one requirement per class and put the class in applies_to, e.g. "
+                       "'208Y/120V panelboards'; leave applies_to null when it applies to all. Quote the sentence for each.", p.of("specification"), p.stats) \
         if p.of("specification") else None
     ack = llm.extract(AckExtract, "Extract each panel the supplier confirms it will build: tag as written, promised "
                       "ship date (YYYY-MM-DD) and the proposed voltage, AIC rating in kA (number), enclosure, bus "
@@ -159,7 +184,7 @@ def analyze(project_dir: str, upstream: AgentResult | None = None, as_of: str | 
         if not reqs:
             continue
         results = {}
-        for q in reqs:
+        for q in (q for q in reqs if applies(q, row.voltage)):
             status = compare(q, getattr(row, q.attribute))
             results[q.attribute] = status
             if status != CP.COMPLIES.value:

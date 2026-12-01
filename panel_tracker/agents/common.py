@@ -52,6 +52,7 @@ class POLine(BaseModel):
     unit_price: float | None
     required_on_site: str | None  # ISO date
     cite: Cite
+    is_equipment: bool = True  # False for freight, tax, services, spare-parts lots and other non-equipment lines
 
 
 class ReleaseClause(BaseModel):
@@ -140,7 +141,8 @@ def extract_po(p: Project) -> POExtract | None:
         "equipment may be released for manufacture (which approvals it requires), and the clause that says when "
         "the supplier may invoice. For billing condition use on_receipt if invoicing needs signed delivery at site, "
         "on_shipment if it is allowed once shipped, on_release if allowed once released, milestone for percentage "
-        "milestones, other otherwise. Quote each line row and each clause sentence.",
+        "milestones, other otherwise. Set is_equipment=false for lines that are not a piece of equipment (freight, "
+        "tax, services, start-up, spare-parts lots). Quote each line row and each clause sentence.",
         p.of("purchase_order"), p.stats,
     )
     if po is None or not p.of("change_order"):
@@ -198,10 +200,10 @@ def finding(
 
 
 def known_panels(po: POExtract | None, p: Project) -> dict[str, POLine]:
-    """PO lines whose citation verified, keyed by the tag as the PO writes it."""
+    """Equipment PO lines whose citation verified, keyed by the tag as the PO writes it."""
     if po is None:
         return {}
-    return {ln.panel_tag: ln for ln in po.lines if (c := p.cite(ln.cite)) and c.verified}
+    return {ln.panel_tag: ln for ln in po.lines if ln.is_equipment and (c := p.cite(ln.cite)) and c.verified}
 
 
 def resolve(raw: str | None, known: list[str]) -> tuple[str | None, str]:

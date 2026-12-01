@@ -1,0 +1,21 @@
+{
+  "_note": "Answer key for kestrel_ridge, written by hand before the first run. as_of 2026-12-18.",
+  "as_of": "2026-12-18",
+  "panels": ["DP-1A", "DP-1B", "LP-1A", "LP-1B", "LP-2A", "LP-2B", "PP-1", "PP-2"],
+  "release": {"DP-1A": "RELEASABLE", "DP-1B": "RELEASABLE", "LP-1A": "RELEASABLE", "LP-1B": "RELEASABLE",
+              "LP-2A": "ON_HOLD", "LP-2B": "ON_HOLD", "PP-1": "RELEASABLE", "PP-2": "NOT_SUBMITTED"},
+  "missing_approvals": {"LP-2A": ["owner"], "LP-2B": ["owner"]},
+  "release_by": {"LP-2A": "2026-12-28", "LP-2B": "2026-12-28", "PP-2": "2027-01-08"},
+  "commitment": {"DP-1A": "ON_TRACK", "DP-1B": "ON_TRACK", "LP-1A": "ON_TRACK", "LP-1B": "ON_TRACK",
+                 "LP-2A": "COMMITTED_NOT_RELEASED", "LP-2B": "COMMITTED_NOT_RELEASED", "PP-1": "AT_RISK",
+                 "PP-2": "NOT_COMMITTED"},
+  "compliance": {"DP-1A": "COMPLIES", "DP-1B": "COMPLIES", "LP-1A": "COMPLIES", "LP-1B": "DEVIATES",
+                 "LP-2A": "DEVIATES", "LP-2B": "COMPLIES", "PP-1": "COMPLIES"},
+  "deviations": {"LP-1B": ["bus"], "LP-2A": ["aic_ka"]},
+  "receipt": {"DP-1A": "PARTIALLY_RECEIVED", "DP-1B": "SHIPPED_NOT_RECEIVED", "LP-1A": "RECEIVED",
+              "LP-1B": "RECEIVED_WITH_EXCEPTION", "LP-2A": "NOT_SHIPPED", "LP-2B": "NOT_SHIPPED",
+              "PP-1": "NOT_SHIPPED", "PP-2": "NOT_SHIPPED"},
+  "invoice_lines": {"31-20477:DP-1A": "HOLD", "31-20477:LP-1A": "APPROVE", "31-20477:LP-1B": "APPROVE",
+                    "31-20511:DP-1B": "HOLD", "31-20511:LP-1A": "REJECT"},
+  "_freight": "31-20477 line 4 (FRT, $1,800) is freight, not a panel: it must not appear as a panel; approving it or asking AP are both fine."
+}

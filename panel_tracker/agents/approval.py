@@ -30,7 +30,7 @@ class SubmittalRow(BaseModel):
     submittal_number: str | None
     revision: int | None
     panel_tags: list[str]  # as written; ranges like "P-01 thru P-04" are fine
-    engineer_action_code: Literal["A", "B", "C", "D", "unknown"]
+    engineer_action_code: Literal["A", "B", "C", "D", "pending", "unknown"]
     engineer_action_text: str | None
     owner_approved: bool | None  # None = can't tell
     comments: str | None
@@ -62,21 +62,24 @@ def extract(p: Project) -> ApprovalExtract | None:
         "Extract every row of the submittal / transmittal log. panel_tags lists the panels the row covers exactly "
         "as written (keep ranges such as 'P-01 thru P-04' as one item). engineer_action_code maps the engineer's "
         "review action: A = approved / no exceptions taken, B = approved as noted / make corrections noted, "
-        "C = revise and resubmit, D = rejected, unknown = blank or unclear. owner_approved=true only if the owner "
+        "C = revise and resubmit, D = rejected, pending = still under review / no response yet, unknown = "
+        "unclear. owner_approved=true only if the owner "
         "column shows an approval, false if it is blank, null if unclear. Quote the row.",
         docs, p.stats,
     )
 
 
 def extract_lead_times(p: Project) -> LeadTimes | None:
-    docs = p.of("order_acknowledgement")
+    # Lead times often arrive in an email rather than the acknowledgement, so "other" documents are read too.
+    docs = p.of("order_acknowledgement", "other")
     if not docs:
         return None
     return llm.extract(
         LeadTimes,
         "List the supplier's quoted manufacturing lead time for each panel, in weeks counted from release for "
         "manufacture (or from approval / order, if that is how it is stated). Use panel_tag 'all' if one lead time "
-        "covers every panel. Quote the row or sentence for each.", docs, p.stats,
+        "covers every panel; if one line lists several panels, return one entry per panel. Ignore documents with "
+        "no lead times. Quote the row or sentence for each.", docs, p.stats,
     )
 
 
@@ -155,7 +158,7 @@ def analyze(project_dir: str, upstream: AgentResult | None = None, as_of: str | 
         else:
             latest = max(rows, key=lambda x: x.revision if x.revision is not None else -1)
             revs = [x.revision for x in rows]
-            unclear = (latest.engineer_action_code == "unknown" or latest.owner_approved is None
+            unclear = (latest.engineer_action_code == "unknown" or (need["owner"] and latest.owner_approved is None)
                        or revs.count(latest.revision) > 1)
             missing = [m for m in need if need[m] and not (
                 latest.engineer_action_code in ENGINEER_OK if m == "engineer_of_record" else latest.owner_approved is True)]

@@ -114,6 +114,44 @@ from panel_tracker.ids import expand_tags  # noqa: E402
     ("P-04, P-05", ["P-04", "P-05"]),
     ("Panels P-01 thru P-02", ["P-01", "P-02"]),
     ("LP-1 thru P-3", ["LP-1 thru P-3"]),  # mismatched prefixes: kept as-is so matching rejects it
+    ("LP-2A & 2B", ["LP-2A", "LP-02B"]),  # log shorthand borrows the prefix
+    ("LP-2A/B", ["LP-2A", "LP-02B"]),
+    ("DP-1A / DP-1B", ["DP-1A", "DP-1B"]),
 ])
 def test_expand_tags(raw, want):
     assert expand_tags(raw) == want
+
+
+# ---- spec compliance text compare ----
+
+from panel_tracker.agents.commitment import Requirement, compare  # noqa: E402
+from panel_tracker.agents.common import Cite  # noqa: E402
+
+
+@pytest.mark.parametrize("attr,spec,proposed,want", [
+    ("bus", "hard-drawn copper", "Cu", "COMPLIES"),
+    ("bus", "copper, tin-plated", "Al", "DEVIATES"),
+    ("listing", "UL 67", "UL67", "COMPLIES"),
+    ("listing", "UL 67", "UL 891", "DEVIATES"),
+    ("enclosure", "NEMA 250, Type 1", "Type 1", "COMPLIES"),
+    ("enclosure", "NEMA 1", "NEMA 12", "DEVIATES"),
+    ("enclosure", "NEMA 1", "NEMA 3R", "DEVIATES"),
+    ("voltage", "480Y/277V, 3-phase, 4-wire", "480Y/277", "COMPLIES"),
+    ("voltage", "480Y/277 V, three phase, four wire, 60 Hz", "208Y/120", "DEVIATES"),
+])
+def test_compare_text(attr, spec, proposed, want):
+    req = Requirement(attribute=attr, min_number=None, text=spec, cite=Cite(file="s", page=1, quote="q"))
+    assert compare(req, proposed) == want
+
+
+def test_requirement_scoped_by_voltage():
+    from panel_tracker.agents.commitment import applies
+    q = Requirement(attribute="aic_ka", min_number=22, text=None, cite=Cite(file="s", page=1, quote="q"),
+                    applies_to="208Y/120V panelboards")
+    assert applies(q, "208Y/120V") and not applies(q, "480Y/277V") and applies(q, None)
+    assert applies(q.model_copy(update={"applies_to": None}), "480Y/277V")
+
+
+def test_receipt_tag_drops_section_words():
+    from panel_tracker.agents.receiving import _tag
+    assert _tag("MDP-1 split 1 of 2") == "MDP-1" and _tag("DP-1A Section 2 of 2") == "DP-1A" and _tag("PNL 2HA") == "PNL 2HA"

@@ -1,0 +1,19 @@
+{
+  "_note": "Answer key for harlow_gap (blind test after the Kestrel fixes), written before the first run. as_of 2027-01-12.",
+  "as_of": "2027-01-12",
+  "panels": ["MDP-1", "PNL 2HA", "PNL 2HB", "PNL 2LA", "PNL 2LB", "PNL 3HA", "PNL 3LA"],
+  "release": {"MDP-1": "RELEASABLE", "PNL 2HA": "RELEASABLE", "PNL 2HB": "RELEASABLE", "PNL 2LA": "RELEASABLE",
+              "PNL 2LB": "RELEASABLE", "PNL 3HA": "ON_HOLD", "PNL 3LA": "ON_HOLD"},
+  "missing_approvals": {"PNL 3HA": ["engineer_of_record"], "PNL 3LA": ["engineer_of_record"]},
+  "release_by": {"PNL 3HA": "2027-01-19", "PNL 3LA": "2026-12-29"},
+  "commitment": {"MDP-1": "AT_RISK", "PNL 2HA": "ON_TRACK", "PNL 2HB": "ON_TRACK", "PNL 2LA": "ON_TRACK",
+                 "PNL 2LB": "AT_RISK", "PNL 3HA": "COMMITTED_NOT_RELEASED", "PNL 3LA": "COMMITTED_NOT_RELEASED"},
+  "compliance": {"MDP-1": "COMPLIES", "PNL 2HA": "COMPLIES", "PNL 2HB": "COMPLIES", "PNL 2LA": "COMPLIES",
+                 "PNL 2LB": "DEVIATES", "PNL 3HA": "DEVIATES", "PNL 3LA": "COMPLIES"},
+  "deviations": {"PNL 2LB": ["aic_ka"], "PNL 3HA": ["aic_ka"]},
+  "receipt": {"MDP-1": "PARTIALLY_RECEIVED", "PNL 2HA": "RECEIVED", "PNL 2HB": "RECEIVED", "PNL 2LA": "RECEIVED",
+              "PNL 2LB": "SHIPPED_NOT_RECEIVED", "PNL 3HA": "NOT_SHIPPED", "PNL 3LA": "NOT_SHIPPED"},
+  "invoice_lines": {"90-3311:PNL 2HA": "APPROVE", "90-3311:PNL 2HB": "HOLD", "90-3390:PNL 2LA": "HOLD",
+                    "90-3390:PNL 2LB": "APPROVE", "90-3456:MDP-1": "APPROVE", "90-3456:PNL 3HA": "HOLD"},
+  "_why": "Billing is on shipment, so shipped-not-received 2LB and partially received MDP-1 may be billed. 2HB HOLD = qty 2 vs 1; 2LA HOLD = 9,450 vs 9,180; 3HA HOLD = billed before shipment. MDP-1 AT_RISK because the email revision moves its date to 12-Jan-2027 (ship 08-Jan + 7 days = 15-Jan). 2LB AT_RISK: 18-Dec + 7 = 25-Dec > 22-Dec."
+}

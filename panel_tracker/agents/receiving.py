@@ -8,6 +8,7 @@ section is routed to the site receiver to verify.
 
 from __future__ import annotations
 
+import re
 import sys
 
 from pydantic import BaseModel
@@ -59,8 +60,10 @@ def extract(p: Project) -> ReceivingExtract | None:
         "extract the panel tag, serial, section and total if stated, whether it is signed, signer, date and any "
         "exception noted. signed=true only if a signature mark is explicitly present (for example '[signed]' or "
         "'[signature]'); signed=false if the signature line is blank or not completed; null if you cannot tell. "
-        "exception=null when the receipt says none. cite_item quotes the item line; cite_signature quotes the "
-        "signature line.",
+        "exception=null when the receipt says none. In a receiving log (one row per delivery), each row is a receipt: "
+        "initials or a name in the received-by column count as signed, a blank one as not signed. panel_tag is the "
+        "tag only; put any 'section / split N of M' in section and sections_total. cite_item quotes the item line; "
+        "cite_signature quotes the signature line (for a log row, quote the whole row, never a single cell).",
         docs, p.stats,
     )
 
@@ -87,6 +90,14 @@ def _status(ships: list[ShipLine], recs: list[Receipt]) -> tuple[str, str]:
     return RS.SHIPPED_NOT_RECEIVED.value, f"shipped, but {why}"
 
 
+_SECTION = re.compile(r"[\s,(-]*\b(section|sect|split|part|shipping split)\b.*$", re.I)
+
+
+def _tag(raw: str | None) -> str | None:
+    """'MDP-1 split 1 of 2' -> 'MDP-1': section words are not part of the tag."""
+    return _SECTION.sub("", raw).strip() if raw else raw
+
+
 def analyze(project_dir: str, upstream: AgentResult | None = None, as_of: str | None = None) -> AgentResult:
     p = load(project_dir)
     po = extract_po(p)
@@ -101,7 +112,7 @@ def analyze(project_dir: str, upstream: AgentResult | None = None, as_of: str | 
     shipped: dict[str, list[ShipLine]] = {}
     serial_to_pid: dict[str, str] = {}
     for s in ex.shipped:
-        pid, _ = resolve(s.panel_tag, known)
+        pid, _ = resolve(_tag(s.panel_tag), known)
         if pid is None:
             r.unresolved.append(f"Shipping notice lists {s.panel_tag!r}, which is not on the PO.")
             continue
@@ -111,7 +122,7 @@ def analyze(project_dir: str, upstream: AgentResult | None = None, as_of: str | 
 
     receipts: dict[str, list[Receipt]] = {}
     for rc in ex.receipts:
-        pid, _ = resolve(rc.panel_tag, known)
+        pid, _ = resolve(_tag(rc.panel_tag), known)
         if pid is None and rc.serial:
             pid = serial_to_pid.get(rc.serial.strip().upper())
         if pid is None:

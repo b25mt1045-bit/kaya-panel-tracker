@@ -75,8 +75,10 @@ def analyze(project_dir: str, upstream: AgentResult | None = None, as_of: str | 
         pid, _ = resolve(ln.panel_tag, list(r.panels))
         fid = f"{ln.invoice_number}:{ln.panel_tag}"
         if pid is None:
+            what = (f"{ln.panel_tag!r}, which is not on the PO" if ln.panel_tag
+                    else f"a charge that is not a panel ({ln.cite.quote[:60]!r}); check it against the PO's non-panel lines")
             r.findings.append(finding(AGENT, None, f"line:{fid}", BS.UNCERTAIN.value,
-                                      f"Invoice {ln.invoice_number} bills {ln.panel_tag!r}, which is not on the PO.",
+                                      f"Invoice {ln.invoice_number} bills {what}.",
                                       [line_cite], base_conf=0.5, role="accounts_payable",
                                       question="Which PO line is this charge for?"))
             continue
