@@ -184,3 +184,16 @@ def test_source_view_highlights_and_stays_in_project():
     assert t["kind"] == "text" and t["found"]
     with pytest.raises(ValueError):
         source_view(alpha, "../../../README.md", 1, "x")
+
+
+def test_what_changed_diff():
+    from panel_tracker.server import changes_md, diff
+    old = {"at": "2026-12-01T09:00:00", "files": ["a.pdf"], "money_on_hold": 26500, "actions": 10,
+           "panels": {"P-04": {"receipt": "SHIPPED_NOT_RECEIVED", "billing": "HOLD"}}}
+    new = {"at": "2026-12-01T09:05:00", "files": ["a.pdf", "delivery_receipt_P-04.pdf"], "money_on_hold": 0, "actions": 9,
+           "panels": {"P-04": {"receipt": "RECEIVED", "billing": "APPROVE"}}}
+    ch = diff(old, new)
+    assert ch["files_added"] == ["delivery_receipt_P-04.pdf"] and len(ch["moved"]) == 2
+    md = changes_md(ch, "alpha")
+    assert "USD 26,500 → **USD 0**" in md and "P-04 billing: hold → **approve**" in md
+    assert "Nothing changed" in changes_md(diff(new, new), "alpha") and diff(None, new)["first_look"]

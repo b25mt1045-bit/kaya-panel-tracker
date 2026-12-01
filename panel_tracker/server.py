@@ -21,7 +21,8 @@ from . import actions, pipeline, render, sources
 from .agents import approval, commitment, invoice, receiving
 from .agents.common import as_of_date, resolve
 from .ids import panel_key
-from .runlog import log_run
+from .docs import load_project
+from .runlog import LOG_DIR, log_run
 from .schema import AgentResult
 
 UI_URI = "ui://panel-tracker/dashboard.html"
@@ -117,6 +118,68 @@ def _full(project_dir: str, as_of: str | None) -> tuple[AgentResult, str | None]
     return res, as_of
 
 
+# ---- "what changed": a small snapshot per project after each dashboard run, diffed on refresh ----
+STAGES = ("release", "commitment", "compliance", "receipt", "billing")
+
+
+def _label(stage: str, st) -> str | None:
+    if st is None:
+        return None
+    return st.detail.get("decision", st.status) if stage == "billing" and st.detail else st.status
+
+
+def snapshot(key: str, res: AgentResult, todo: list[actions.Action]) -> dict:
+    from datetime import datetime
+
+    return {"at": datetime.now().isoformat(timespec="seconds"),
+            "files": sorted(d.file for d in load_project(key)),
+            "money_on_hold": sum(a.money_on_hold or 0 for a in todo), "actions": len(todo),
+            "panels": {pid: {k: _label(k, getattr(p, k)) for k in STAGES} for pid, p in res.panels.items()}}
+
+
+def _snap_path(key: str) -> Path:
+    return LOG_DIR / "snapshots" / f"{Path(key).name}.json"
+
+
+def save_snapshot(key: str, snap: dict) -> None:
+    path = _snap_path(key)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(snap, indent=1))
+
+
+def load_snapshot(key: str) -> dict | None:
+    path = _snap_path(key)
+    return json.loads(path.read_text()) if path.exists() else None
+
+
+def diff(old: dict | None, new: dict) -> dict:
+    """What moved between two snapshots: documents, every panel stage, money on hold, number of actions."""
+    if old is None:
+        return {"since": None, "first_look": True}
+    moved = [{"panel": pid, "stage": k, "from": (old["panels"].get(pid) or {}).get(k), "to": v}
+             for pid, stages in new["panels"].items() for k, v in stages.items()
+             if (old["panels"].get(pid) or {}).get(k) != v]
+    return {"since": old["at"], "first_look": False,
+            "files_added": sorted(set(new["files"]) - set(old["files"])),
+            "files_removed": sorted(set(old["files"]) - set(new["files"])),
+            "money_before": old["money_on_hold"], "money_after": new["money_on_hold"],
+            "actions_before": old["actions"], "actions_after": new["actions"], "moved": moved}
+
+
+def changes_md(ch: dict, project: str) -> str:
+    if ch.get("first_look"):
+        return f"First look at **{project}** in this workspace; nothing earlier to compare with. Ask again after the documents change."
+    w = lambda s: str(s or "none").replace("_", " ").lower()
+    out = [f"**What changed on {project}** since {ch['since'].replace('T', ' ')}:"]
+    out += [f"- New document: `{f}`" for f in ch["files_added"]] + [f"- Removed document: `{f}`" for f in ch["files_removed"]]
+    out += [f"- {m['panel']} {m['stage']}: {w(m['from'])} → **{w(m['to'])}**" for m in ch["moved"]]
+    if ch["money_before"] != ch["money_after"]:
+        out.append(f"- Money on hold: USD {ch['money_before']:,.0f} → **USD {ch['money_after']:,.0f}**")
+    if ch["actions_before"] != ch["actions_after"]:
+        out.append(f"- Actions for people: {ch['actions_before']} → {ch['actions_after']}")
+    return "\n".join(out) if len(out) > 1 else f"Nothing changed on **{project}** since {ch['since'].replace('T', ' ')}."
+
+
 def picker_data() -> dict:
     """Every project for the in-chat picker, grouped; money on hold only for projects already opened this session."""
     out = []
@@ -188,7 +251,25 @@ def main() -> None:
                 return _reply(picker_md(data), data)
             res, day = _full(project_dir, as_of)
             todo = actions.build(res)
+            key, _ = _resolve(project_dir, as_of)
+            save_snapshot(key, snapshot(key, res, todo))
             return _reply(render.actions_md(todo, res.project_id, day), dashboard_data(res, todo, day))
+        return _safe(go)
+
+    @apps.tool(resource_uri=UI_URI, name="what_changed", title="Panel Tracker: what changed")
+    def what_changed(project_dir: str, as_of: str | None = None) -> CallToolResult:
+        """Re-read a Panel Tracker project's folder and say what changed since it was last looked at: new or removed
+        documents, every panel stage that moved (e.g. a receipt now signed, an invoice line now approved), money on
+        hold and the number of actions. Shows the refreshed dashboard with the changes on top."""
+        def go():
+            key, day = _resolve(project_dir, as_of)
+            before = load_snapshot(key)
+            res, day = _full(project_dir, as_of)
+            todo = actions.build(res)
+            snap = snapshot(key, res, todo)
+            ch = diff(before, snap)
+            save_snapshot(key, snap)
+            return _reply(changes_md(ch, res.project_id), {**dashboard_data(res, todo, day), "changes": ch})
         return _safe(go)
 
     @apps.tool(resource_uri=UI_URI, name="source_page", title="Panel Tracker: source page", visibility=["app"])

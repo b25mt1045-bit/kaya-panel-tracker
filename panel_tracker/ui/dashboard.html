@@ -21,7 +21,7 @@
     --grey: light-dark(#6b6862, #a8a49c); --grey-bg: light-dark(#efede8, #2f2e2b);
   }
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 16px; font: 14px/1.45 var(--font); color: var(--fg); background: var(--bg); }
+  body { margin: 0; padding: 16px; overflow-x: hidden; font: 14px/1.45 var(--font); color: var(--fg); background: var(--bg); }
   h1 { font-size: 18px; margin: 0; }
   h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 22px 0 8px; }
   .sub { color: var(--muted); font-size: 12.5px; }
@@ -103,6 +103,13 @@
   .src-lines { font: 12px/1.5 var(--mono); padding: 8px 0; white-space: pre-wrap; }
   .src-lines div { padding: 0 10px; } .src-lines .hit { background: rgba(255, 214, 10, .38); outline: 1px solid #f5b800; }
   .src-note { padding: 6px 10px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); }
+  .changes { margin-top: 14px; border: 1px solid var(--green); background: var(--green-bg); border-radius: var(--radius); padding: 10px 12px; }
+  .changes.none { border-color: var(--line); background: var(--bg2); }
+  .changes h3 { margin: 0 0 6px; font-size: 14px; }
+  .changes ul { margin: 0; padding-left: 18px; } .changes li { margin: 2px 0; }
+  .changes li a { cursor: pointer; text-decoration: underline dotted; }
+  .changes .arrow { color: var(--muted); margin: 0 4px; }
+  .hdr .row { margin-top: 0; }
   @media (max-width: 640px) { .steps { grid-template-columns: 1fr; } }
   @media (max-width: 640px) { .kpis { grid-template-columns: repeat(2, 1fr); } .hide-sm { display: none; } }
 </style>
@@ -232,13 +239,50 @@ const btn = (label, onclick, primary) => el("button", { class: "btn" + (primary 
 function header(d, c) {
   return [
     el("div", { class: "hdr" }, el("h1", {}, "Panel Tracker · ", d.project),
-      btn("Switch project", () => ask("Show the panel-tracker project picker (dashboard with no project) and let me choose."))),
+      el("div", { class: "row" },
+        btn(refreshing ? "Re-reading documents…" : "↻ Refresh", () => refresh(), !refreshing),
+        btn("Switch project", () => ask("Show the panel-tracker project picker (dashboard with no project) and let me choose.")))),
     el("div", { class: "sub" }, `As of ${d.as_of} · ${c.panels} panels · every finding cites the document it came from`),
     el("div", { class: "kpis" },
       el("div", { class: "kpi" + (d.money_on_hold ? " red" : "") }, el("b", {}, usd(d.money_on_hold)), el("span", {}, "invoices on hold (USD)")),
       el("div", { class: "kpi" + (c.overdue ? " red" : "") }, el("b", {}, c.overdue), el("span", {}, "releases overdue")),
       el("div", { class: "kpi amber" }, el("b", {}, c.actions), el("span", {}, "actions for people")),
       el("div", { class: "kpi" + (c.at_risk ? " amber" : "") }, el("b", {}, c.at_risk), el("span", {}, "panels with a problem")))];
+}
+
+// ---- refresh: re-read the project folder and show what changed (tool what_changed) ----
+let refreshing = false;
+async function refresh() {
+  if (refreshing) return;
+  refreshing = true; render();
+  try {
+    const r = await request("tools/call", { name: "what_changed", arguments: { project_dir: data.project } });
+    const sc = r && (r.structuredContent || r.structured_content);
+    refreshing = false;
+    if (sc && sc.panels) { show({ structuredContent: sc }); return; }
+    toast = { ok: false, text: `What changed on panel-tracker project ${data.project}?` };
+  } catch (e) {
+    refreshing = false;
+    toast = { ok: false, text: `What changed on panel-tracker project ${data.project}?` };  // host refused: ask in chat
+  }
+  render();
+}
+const STAGE_NAME = { release: "release", commitment: "supplier", compliance: "spec", receipt: "site receipt", billing: "billing" };
+function changesEl(ch) {
+  if (!ch) return null;
+  if (ch.first_look) return el("div", { class: "changes none" }, "First look at this project here: nothing earlier to compare with yet.");
+  const items = [
+    ...ch.files_added.map(f => el("li", {}, "New document: ", el("b", {}, f))),
+    ...ch.files_removed.map(f => el("li", {}, "Removed document: ", el("b", {}, f))),
+    ...ch.moved.map(m => el("li", {}, el("a", { onclick: () => pick(findingsFor(m.panel, m.stage)) }, `${m.panel} ${STAGE_NAME[m.stage] || m.stage}`), ": ",
+      m.from ? chip(m.from) : el("span", { class: "sub" }, "none"), el("span", { class: "arrow" }, "→"), m.to ? chip(m.to) : el("span", { class: "sub" }, "none"))),
+    ch.money_before !== ch.money_after ? el("li", {}, "Invoices on hold: ", usd(ch.money_before), el("span", { class: "arrow" }, "→"), el("b", {}, usd(ch.money_after))) : null,
+    ch.actions_before !== ch.actions_after ? el("li", {}, `Actions for people: ${ch.actions_before} → ${ch.actions_after}`) : null,
+  ].filter(Boolean);
+  const since = (ch.since || "").replace("T", " ").slice(0, 16);
+  return items.length
+    ? el("div", { class: "changes" }, el("h3", {}, `What changed since ${since}`), el("ul", {}, items))
+    : el("div", { class: "changes none" }, `Nothing changed since ${since}.`);
 }
 
 function toastEl() {
@@ -281,7 +325,7 @@ function dashboard(d) {
     selected.length ? el("div", { id: "ev" }, selected.map(evidence)) : null,
     el("h2", {}, "Every panel"),
     el("div", { class: "sub", style: "margin-bottom:6px" }, "Click a panel for its timeline, or a status for its evidence."),
-    el("table", {},
+    el("div", { style: "overflow-x:auto" }, el("table", {},
       el("thead", {}, el("tr", {}, el("th", {}, "Panel"), STAGES.map(([, t]) => el("th", {}, t)), el("th", { class: "hide-sm" }, "Release by"))),
       el("tbody", {}, d.panels.map(p => el("tr", {},
         el("td", { class: "pid" }, el("a", { href: "#", onclick: e => { e.preventDefault(); openPanel(p.id); } }, p.id)),
@@ -293,7 +337,7 @@ function dashboard(d) {
         }),
         el("td", { class: "hide-sm " + (p.release && p.release.detail && p.release.detail.slack_days < 0 ? "late" : "sub") },
           p.release && p.release.detail && p.release.detail.release_by
-          ? `${p.release.detail.release_by} (${p.release.detail.slack_days >= 0 ? "+" : ""}${p.release.detail.slack_days}d)` : "")))))];
+          ? `${p.release.detail.release_by} (${p.release.detail.slack_days >= 0 ? "+" : ""}${p.release.detail.slack_days}d)` : ""))))))];
 }
 
 // one line of plain facts per stage, from data the agents already returned
@@ -342,7 +386,7 @@ function panelView(d, pid) {
 function render() {
   if (!data && projects) return renderPicker();  // a button press while the picker is showing
   const d = data, c = d.counts;
-  const root = el("div", {}, header(d, c), view ? panelView(d, view) : dashboard(d),
+  const root = el("div", {}, header(d, c), changesEl(d.changes), view ? panelView(d, view) : dashboard(d),
     d.unresolved.length ? el("div", { class: "foot" }, "Not verified, so not guessed: " + d.unresolved.join(" · ")) : null,
     el("div", { class: "foot" }, `Models: ${d.run.models.join(", ") || "cached results"} · ` +
       `${d.run.calls} model call(s) · $${(d.run.cost_usd || 0).toFixed(4)}`));
@@ -384,7 +428,9 @@ function show(result) {
   if (!sc || !sc.panels) return;
   data = sc;
   view = sc.focus || null;  // panel_status opens straight on its panel
-  selected = view ? findingsFor(view) : ((data.actions[0] && data.actions[0].findings) || []);
+  const moved = sc.changes && sc.changes.moved && sc.changes.moved[0];  // after a refresh, open what changed
+  selected = view ? findingsFor(view) : moved ? findingsFor(moved.panel, moved.stage)
+    : ((data.actions[0] && data.actions[0].findings) || []);
   render();
 }
 

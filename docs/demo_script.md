@@ -14,8 +14,14 @@ Judges score accuracy 40 · customer value 30 · trust 20 · build 10. Every sce
    uv run python -m panel_tracker.pipeline data/projects/eval_holdout_2 --as-of 2026-12-28
    ```
    Run each until the last line says `models: none (all cached)`. If you hit quota, wait until the daily reset (around 13:30 IST) and run again.
+   Then warm the "new evidence" scene too, so Refresh answers instantly on camera:
+   ```bash
+   cp data/demo/delivery_receipt_P-04.pdf data/projects/alpha/
+   uv run python -m panel_tracker.pipeline data/projects/alpha --as-of 2026-12-30
+   rm data/projects/alpha/delivery_receipt_P-04.pdf
+   ```
 2. **Claude Desktop** (plays Amber): copy only the `panel-tracker` entry from `claude_desktop_config.example.json` into `~/Library/Application Support/Claude/claude_desktop_config.json`, set the absolute path and your `GEMINI_API_KEY`, restart Claude Desktop, and check the tools icon lists `action_list`, `explain`, and so on. If Desktop isn't available, record the terminal backup at the end of this file instead; everything shown is the same output.
-3. Open in a PDF viewer, ready to switch to: `data/projects/alpha/purchase_order.pdf` (page 2) and `data/projects/eval_holdout_2/` in Finder.
+3. Open two Finder windows side by side, ready to drag: `data/demo/` (holds `delivery_receipt_P-04.pdf`) and `data/projects/alpha/`. Also `data/projects/eval_holdout_2/` for Scene 5. Make sure `delivery_receipt_P-04.pdf` is **not** in `alpha` before you start.
 4. Screen: 1080p, large font (Desktop at 125%, terminal ≥ 16 pt), notifications off, close everything else.
 5. Rehearse once with a timer. Talk over the screen; don't wait silently for tool calls.
 
@@ -69,6 +75,17 @@ Or simply click the P-04 card in the dashboard: both findings open with their qu
 
 **Optional (10 s, if time allows):** "Also, P-04's acknowledgement proposes 22 kA against a spec of at least 35 kA. The engineer is asked to accept or reject, with both documents quoted."
 
+## Scene 4b: New paperwork arrives (about 25 s) [customer value]
+
+**Screen:** the alpha dashboard from Scene 3. Drag `delivery_receipt_P-04.pdf` from `data/demo/` into `data/projects/alpha/`, then press **↻ Refresh** on the dashboard.
+
+**Point at:** the green "What changed" box: *New document: delivery_receipt_P-04.pdf*, P-04 site receipt *shipped not received → received*, billing *hold → approve*, invoices on hold *$26,500 → $0*. The evidence below opens on the new signed receipt; click "View source" to show it.
+
+**Say:**
+> "The site receiver signs for P-04 and the scan lands in the project folder. One refresh: the agents re-read only what changed, the receipt is verified, and the 26,500 dollars is cleared for payment. Nobody had to re-key anything."
+
+**After recording:** `rm data/projects/alpha/delivery_receipt_P-04.pdf` (it is git-ignored, but it changes alpha's results). This scene adds about 25 s; trim Scene 5 to keep the video under the limit.
+
 ## Scene 5: A project it has never seen (2:45 to 3:55) [accuracy]
 
 **Screen:** Finder on `eval_holdout_2`: show different file types (an Excel log, a phone photo of a receipt, a change order). Then type:
@@ -79,7 +96,7 @@ Or simply click the P-04 card in the dashboard: both findings open with their qu
 2. **Split shipment:** PNL-009 shipped in two sections; only one was signed for, so **USD 29,400 is held** until the site confirms the second.
 3. **Duplicate charge:** "Reject the PNL-002 charge on invoice INV-1002: PNL-002 was already billed on invoice INV-1001."
 4. **Change order:** PNL-004 was invoiced at a higher price than the PO, but a change order raised it. The agent applies the change and **approves** the line, where a naive check would wrongly flag it.
-5. **Photo receipt:** PNL-002's receipt is a phone photo, read with vision. It's accepted, but at lower confidence the site receiver is asked to confirm the signature.laide
+5. **Photo receipt:** PNL-002's receipt is a phone photo, read with vision. It's accepted, but at lower confidence the site receiver is asked to confirm the signature. **Click "View source"** under its quote: the photo itself opens in the dashboard, marked as checked against a transcript of the image.
 6. 
 
 **Say:**
