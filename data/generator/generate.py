@@ -217,6 +217,58 @@ def build_scenario(name: str, split: str, seed: int, fixed: bool = False) -> dic
             "price_drift": price_drift, "mess": mess}
 
 
+# ---------------- site schedule (room readiness) ----------------
+
+# room -> (panel numbers, days its ready date falls after the earliest of their arrivals; None = date to be confirmed).
+# Positive = a panel would arrive early. Panels in no room test UNKNOWN. Other projects have no schedule at all.
+ROOMS = {
+    "alpha": {"E-101": ([1, 2, 3, 4], -5), "E-102": ([5], 20), "E-103": ([6, 7, 8, 9], -20), "E-104": ([10, 11], -14)},
+    "eval_holdout_0": {"Elec Rm 2A": ([1, 10, 11, 12], -6), "Elec Rm 2B": ([4], 16), "Elec Rm 3A": ([8], 25),
+                       "Elec Rm 3B": ([2, 3, 5, 9], -10), "Elec Rm 4A": ([6], None)},
+}
+
+
+def arrival(p: Panel, as_of: date) -> date:
+    """Earliest the panel can be on site: the supplier's promise, else the PO date (later if its release is overdue)."""
+    if p.committed:
+        return p.ship_date + timedelta(days=TRANSIT_DAYS)
+    if releasable(p):
+        return p.required_on_site
+    return max(p.required_on_site, as_of + timedelta(days=TRANSIT_DAYS + 7 * p.lead_weeks))
+
+
+def rooms(s: dict) -> list[tuple[str, list[Panel], date | None]]:
+    by_n = {p.n: p for p in s["panels"]}
+    out = []
+    for room, (ns, off) in ROOMS.get(s["name"], {}).items():
+        ps = [by_n[n] for n in ns]
+        out.append((room, ps, None if off is None else min(arrival(p, s["as_of"]) for p in ps) + timedelta(days=off)))
+    return out
+
+
+def write_schedule(d: Path, s: dict) -> None:
+    rs = rooms(s)
+    if not rs:
+        return
+    issued = s["as_of"] - timedelta(days=5)
+    if s["split"] == "dev":
+        pdf(d / "room_readiness_schedule.pdf", [[
+            "# ELECTRICAL ROOM READINESS SCHEDULE", f"Issued: {issued.isoformat()}",
+            "A room is ready when it is dry, lockable and its housekeeping pads are cured.", "",
+            "Room | Panels | Ready for equipment"]
+            + [f"{room} | {', '.join(p.pid for p in ps)} | {ready.isoformat() if ready else 'to be confirmed'}"
+               for room, ps, ready in rs]])
+    else:  # dates and panel locations sit in two tables; the superseded baseline date is a trap
+        fmt = lambda x: x.strftime("%d %b %Y")
+        pdf(d / "area_turnover_lookahead.pdf", [
+            ["# AREA TURNOVER LOOK-AHEAD", f"Data date: {fmt(issued)}",
+             "Forecast dates govern; baseline dates are kept for reference only.", "",
+             "Area | Baseline handover | Forecast handover to electrical"]
+            + [f"{room} | {fmt(ready - timedelta(days=30)) if ready else 'TBC'} | {fmt(ready) if ready else 'TBC'}"
+               for room, _, ready in rs],
+            ["# Equipment locations", "Tag | Area"] + [f"{p.pid} | {room}" for room, ps, _ in rs for p in ps]])
+
+
 # ---------------- labels (ground truth) ----------------
 
 def receipt_status(p: Panel) -> str:
@@ -231,6 +283,7 @@ def receipt_status(p: Panel) -> str:
 def labels(s: dict) -> dict:
     out = {}
     pmap = {p.pid: p for p in s["panels"]}
+    ready_on = {p.pid: ready for _, ps, ready in rooms(s) for p in ps}
     for p in s["panels"]:
         missing = []
         if not p.eor:
@@ -256,6 +309,12 @@ def labels(s: dict) -> dict:
             rb = p.required_on_site - timedelta(days=TRANSIT_DAYS + 7 * p.lead_weeks)
             lab["release_by"] = rb.isoformat()
             lab["slack_days"] = (rb - s["as_of"]).days
+        if ready_on and not p.shipped:  # only a panel that hasn't shipped can still be held
+            ready, early = ready_on.get(p.pid), 0
+            if ready:
+                early = max(0, (ready - arrival(p, s["as_of"])).days)
+            lab["readiness"] = "UNKNOWN" if ready is None else "EARLY" if early else "READY"
+            lab["days_early"] = early
         out[p.pid] = lab
     lines = []
     for pid in s["invoiced"]:
@@ -489,6 +548,7 @@ def write_project(s: dict) -> Path:
             pdf(d / "invoice_INV-1002.pdf", [[f"# INVOICE INV-1002 - {s['supplier']}", f"PO {s['po_number']}", head,
                                               f"{p0.pid} | {p0.desc} | 1 | {p0.price:,} | {p0.price:,}"]])
 
+    write_schedule(d, s)
     lab = labels(s)
     if image_text:
         lab["image_text"] = image_text  # offline-test transcript stand-in; agents never read labels.json

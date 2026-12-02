@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from panel_tracker import llm, pipeline
-from panel_tracker.agents import approval, commitment, common, invoice, receiving
+from panel_tracker.agents import approval, commitment, common, invoice, readiness, receiving
 
 PROJECTS = Path(os.getenv("PANEL_TRACKER_PROJECTS", Path(__file__).resolve().parents[1] / "data" / "projects"))
 DEV = sorted(p for p in PROJECTS.glob("*") if p.name == "alpha" or p.name.startswith("eval_dev_"))
@@ -31,12 +31,13 @@ def _cite(doc, page, quote):
 
 
 def fake_extract(M, instruction, docs, stats, model=None):
-    if M is common._DocTypes:
+    if M in (common._DocTypes, common._SiteDocTypes):
+        row = common._DocType if M is common._DocTypes else common._SiteDocType
         kinds = [("purchase_order", "purchase_order"), ("change_order", "change_order"),
                  ("spec_", "specification"), ("submittal_log", "submittal_log"),
                  ("acknowledgement", "order_acknowledgement"), ("shipping_notice", "shipping_notice"),
-                 ("delivery_receipt", "delivery_receipt"), ("invoice", "invoice")]
-        return M(docs=[common._DocType(file=d.file, doc_type=next((t for k, t in kinds if k in d.file), "other"))
+                 ("delivery_receipt", "delivery_receipt"), ("invoice", "invoice"), ("readiness_schedule", "site_schedule")]
+        return M(docs=[row(file=d.file, doc_type=next((t for k, t in kinds if k in d.file), "other"))
                        for d in docs])
     if M is common.POExtract:
         (d,) = docs
@@ -106,6 +107,12 @@ def fake_extract(M, instruction, docs, stats, model=None):
             elif ln.startswith("Ship dates assume"):
                 conds.append(commitment.Condition(text=ln, cite=_cite(d, pg, ln)))
         return M(rows=rows, conditions=conds, notes=None)
+    if M is readiness.ScheduleExtract:
+        (d,) = docs
+        got = [(pg, ln, m) for pg, ln in _lines(d) if (m := re.match(r"^(\S+) \| (.+) \| (\d{4}-\d\d-\d\d)$", ln))]
+        return M(rooms=[readiness.RoomDate(room=m[1], ready_date=m[3], cite=_cite(d, pg, ln)) for pg, ln, m in got],
+                 panel_rooms=[readiness.PanelRoom(panel_tag=t, room=m[1], cite=_cite(d, pg, ln))
+                              for pg, ln, m in got for t in m[2].split(", ")], notes=None)
     if M is receiving.ReceivingExtract:
         shipped, receipts = [], []
         for d in docs:
@@ -179,6 +186,8 @@ def test_pipeline_matches_labels(project):
         got_dev = st.compliance.detail["deviations"] if st.compliance else []
         assert got_dev == want["deviations"], pid
         assert st.receipt.status == want["receipt"], pid
+        assert (st.readiness.status if st.readiness else None) == want.get("readiness"), pid  # None: stays silent
+        assert (st.readiness.detail.get("days_early", 0) if st.readiness else 0) == want.get("days_early", 0), pid
     bills = [f for f in res.findings if f.agent == "invoice" and f.check.startswith("line:")]
     want_lines = sorted((ln["invoice"], ln["panel_id"], ln["decision"]) for ln in labels["invoice_lines"])
     got_lines = sorted((f.id.split(":")[1], f.panel_id, f.suggested_action.split()[0]) for f in bills)
@@ -191,6 +200,15 @@ def test_alpha_p04_story():
     p04 = next(f for f in res.findings if f.agent == "invoice" and f.panel_id == "P-04")
     assert p04.status == "BILLED_BEFORE_ALLOWED" and p04.human_role == "site_receiver"
     assert "upon signed receipt" in " ".join(c.quote for c in p04.citations)  # billing clause is cited
+
+
+def test_nothing_to_read_never_reaches_the_model(monkeypatch):
+    """Sorting failed, so there is no PO to read: say so, and don't ask the model to read an empty list."""
+    monkeypatch.undo()  # the real llm.extract
+    monkeypatch.setattr(llm, "_cached_call", lambda key, M, call: pytest.fail("model asked") if not key.get("docs", "x") else None)
+    monkeypatch.setattr(llm, "transcribe_image", fake_transcribe)
+    res = pipeline.run(str(PROJECTS / "alpha"), "2026-12-30")
+    assert res.panels == {} and any("could not be sorted" in u for u in res.unresolved)
 
 
 def test_alpha_action_list_order_and_merge():

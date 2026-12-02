@@ -17,8 +17,8 @@ from pydantic import BaseModel
 
 from .. import llm
 from ..schema import AgentResult, CommitmentStatus as CS, ComplianceStatus as CP, StageState
-from . import approval
-from .common import (TRANSIT_DAYS, Cite, Project, extract_po, finding, finish, known_panels, line_cites, load,
+from . import approval, readiness
+from .common import (TRANSIT_DAYS, Cite, Project, as_of_date, extract_po, finding, finish, known_panels, line_cites, load,
                      new_result, resolve, serve)
 
 AGENT = "commitment"
@@ -137,6 +137,10 @@ def analyze(project_dir: str, upstream: AgentResult | None = None, as_of: str | 
             r.unresolved.append(f"Acknowledgement lists {row.panel_tag!r}, which is not on the PO.")
         elif p.cite(row.cite).verified:
             rows[pid] = row
+    ready = readiness.check(p, po, r, rows, as_of_date(as_of))
+    r.findings += [f for f, _ in ready.values()]
+    for pid, (_, state) in ready.items():
+        r.panels[pid].readiness = state
 
     for pid, st in r.panels.items():
         row = rows.get(pid)
@@ -166,12 +170,14 @@ def analyze(project_dir: str, upstream: AgentResult | None = None, as_of: str | 
                 f = finding(AGENT, pid, "commitment", CS.UNCERTAIN.value, f"No readable ship date or required date for {pid}.",
                             [row_cite], base_conf=0.4, role="buyer", question=f"Confirm the promised ship date for {pid}.")
             elif ship + timedelta(days=TRANSIT_DAYS) > need:
+                hold = st.readiness.detail["hold_until"] if st.readiness and st.readiness.status == "EARLY" else None
                 late = (ship + timedelta(days=TRANSIT_DAYS) - need).days
                 f = finding(AGENT, pid, "commitment", CS.AT_RISK.value,
                             f"{pid} promised to ship {ship}; with {TRANSIT_DAYS} days transit it lands {late} day(s) "
                             f"after the required-on-site date {need}.",
                             [row_cite] + line_cites(po, p, pid) + cond_cites, role="buyer",
-                            question=f"Ask the supplier to pull in {pid} or approve expediting.", force_human=True)
+                            question=f"Don't pay to expedite {pid}: its room is not ready until {hold}." if hold else
+                            f"Ask the supplier to pull in {pid} or approve expediting.", force_human=True)
             else:
                 f = finding(AGENT, pid, "commitment", CS.ON_TRACK.value,
                             f"{pid} promised to ship {ship}, ahead of the required-on-site date {need}.",

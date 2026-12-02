@@ -74,7 +74,7 @@
   .toast { margin: 8px 0; padding: 8px 10px; border-radius: 8px; background: var(--green-bg); color: var(--green); font-size: 12.5px; }
   .toast.warn { background: var(--amber-bg); color: var(--fg); }
   .toast q { font-family: var(--mono); font-size: 12px; user-select: all; quotes: none; }
-  .steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 6px; }
+  .steps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin-top: 6px; }
   .step { position: relative; border: 1px solid var(--line); border-top: 4px solid var(--grey); border-radius: var(--radius);
           padding: 10px; background: var(--bg); cursor: pointer; display: flex; flex-direction: column; gap: 6px; min-height: 120px; }
   .step.t-g { border-top-color: var(--green); } .step.t-a { border-top-color: var(--amber); } .step.t-r { border-top-color: var(--red); }
@@ -110,7 +110,7 @@
   .changes li a { cursor: pointer; text-decoration: underline dotted; }
   .changes .arrow { color: var(--muted); margin: 0 4px; }
   .hdr .row { margin-top: 0; }
-  @media (max-width: 640px) { .steps { grid-template-columns: 1fr; } }
+  @media (max-width: 640px) { .steps { grid-auto-flow: row; } }
   @media (max-width: 640px) { .kpis { grid-template-columns: repeat(2, 1fr); } .hide-sm { display: none; } }
 </style>
 </head>
@@ -127,8 +127,8 @@ function el(tag, attrs, ...kids) {
   for (const k of kids.flat(Infinity)) if (k != null && k !== false) n.append(k.nodeType ? k : String(k));
   return n;
 }
-const GREEN = ["RELEASABLE","ON_TRACK","COMPLIES","RECEIVED","OK","APPROVE"];
-const AMBER = ["ON_HOLD","AT_RISK","RECEIVED_WITH_EXCEPTION","PARTIALLY_RECEIVED","SHIPPED_NOT_RECEIVED","MISSING","UNCERTAIN","HOLD"];
+const GREEN = ["RELEASABLE","ON_TRACK","COMPLIES","RECEIVED","OK","APPROVE","READY"];
+const AMBER = ["ON_HOLD","AT_RISK","RECEIVED_WITH_EXCEPTION","PARTIALLY_RECEIVED","SHIPPED_NOT_RECEIVED","MISSING","UNCERTAIN","HOLD","EARLY","UNKNOWN"];
 const GREY = ["NOT_COMMITTED","NOT_SHIPPED"];
 const tone = s => GREEN.includes(s) ? "g" : AMBER.includes(s) ? "a" : GREY.includes(s) ? "n" : "r";
 const ATTR = { aic_ka: "short-circuit rating (kA)", bus: "bus material", voltage: "voltage", enclosure: "enclosure", listing: "UL listing" };
@@ -136,7 +136,10 @@ const attr = a => ATTR[a] || words(a);
 const words = s => String(s || "").replaceAll("_", " ").toLowerCase();
 const chip = (s, extra) => el("span", { class: "chip " + tone(s), ...(extra || {}) }, words(s));
 const usd = x => "$" + Math.round(x || 0).toLocaleString("en-US");
-const STAGES = [["release","Release"],["commitment","Supplier"],["compliance","Spec"],["receipt","Site receipt"],["billing","Billing"]];
+const STAGES = [["release","Release"],["commitment","Supplier"],["compliance","Spec"],["readiness","Room ready"],["receipt","Site receipt"],["billing","Billing"]];
+
+// the room step exists only on projects that have a site schedule
+const stagesOf = d => STAGES.filter(([k]) => k !== "readiness" || d.panels.some(p => p.readiness));
 
 let data = null, selected = [], showAll = false;  // selected: finding ids shown in the evidence panel
 let view = null;      // null = project dashboard, or a panel id for the panel timeline
@@ -144,7 +147,7 @@ let roleFilter = null; // show only one person's actions
 let toast = null;     // message shown after a button press
 
 function findingsFor(panel, stage) {
-  const pref = { release: "release", commitment: "commitment", receipt: "receipt", compliance: "compliance:", billing: "line:" }[stage];
+  const pref = { release: "release", commitment: "commitment", receipt: "receipt", compliance: "compliance:", readiness: "readiness", billing: "line:" }[stage];
   return Object.entries(data.findings).filter(([, f]) => f.panel === panel && (!stage || (f.check || "").startsWith(pref)))
     .sort((a, b) => b[1].needs_human - a[1].needs_human).map(([id]) => id);
 }
@@ -267,7 +270,7 @@ async function refresh() {
   }
   render();
 }
-const STAGE_NAME = { release: "release", commitment: "supplier", compliance: "spec", receipt: "site receipt", billing: "billing" };
+const STAGE_NAME = { release: "release", commitment: "supplier", compliance: "spec", readiness: "room", receipt: "site receipt", billing: "billing" };
 function changesEl(ch) {
   if (!ch) return null;
   if (ch.first_look) return el("div", { class: "changes none" }, "First look at this project here: nothing earlier to compare with yet.");
@@ -326,10 +329,10 @@ function dashboard(d) {
     el("h2", {}, "Every panel"),
     el("div", { class: "sub", style: "margin-bottom:6px" }, "Click a panel for its timeline, or a status for its evidence."),
     el("div", { style: "overflow-x:auto" }, el("table", {},
-      el("thead", {}, el("tr", {}, el("th", {}, "Panel"), STAGES.map(([, t]) => el("th", {}, t)), el("th", { class: "hide-sm" }, "Release by"))),
+      el("thead", {}, el("tr", {}, el("th", {}, "Panel"), stagesOf(d).map(([, t]) => el("th", {}, t)), el("th", { class: "hide-sm" }, "Release by"))),
       el("tbody", {}, d.panels.map(p => el("tr", {},
         el("td", { class: "pid" }, el("a", { href: "#", onclick: e => { e.preventDefault(); openPanel(p.id); } }, p.id)),
-        STAGES.map(([k]) => {
+        stagesOf(d).map(([k]) => {
           const s = p[k];
           if (!s) return el("td", {}, el("span", { class: "sub" }, "–"));
           const label = k === "billing" && s.detail && s.detail.decision ? s.detail.decision : s.status;
@@ -343,12 +346,15 @@ function dashboard(d) {
 // one line of plain facts per stage, from data the agents already returned
 function stageFacts(k, s) {
   const d = (s && s.detail) || {};
-  if (!s) return "not reached yet";
+  if (!s) return k === "readiness" ? "already shipped" : "not reached yet";
   if (k === "release") return s.status === "RELEASABLE" ? `all approvals in (rev ${d.latest_revision ?? 0})`
     : [d.missing_approvals && d.missing_approvals.length ? "missing " + d.missing_approvals.map(words).join(" + ") : "",
        d.release_by ? `release by ${d.release_by} (${d.slack_days >= 0 ? "+" : ""}${d.slack_days}d)` : ""].filter(Boolean).join(" · ");
   if (k === "commitment") return d.promised_ship_date ? `promised to ship ${d.promised_ship_date}` : "no ship date promised";
   if (k === "compliance") { const dev = d.deviations || []; return dev.length ? "deviates: " + dev.map(attr).join(", ") : "every spec check passes"; }
+  if (k === "readiness") return [d.room ? `room ${d.room}` : "no room in the schedule",
+    d.room_ready ? `ready ${d.room_ready}` : d.room ? "no ready date" : "", d.arrives ? `panel arrives ${d.arrives}` : "",
+    d.days_early ? `${d.days_early} day${d.days_early === 1 ? "" : "s"} in storage` : ""].filter(Boolean).join(" · ");
   if (k === "receipt") return [d.ship_date ? `shipped ${d.ship_date}` : "", (d.serials || []).filter(Boolean).join(", "),
     d.exception ? "exception: " + d.exception : ""].filter(Boolean).join(" · ") || words(s.status);
   if (k === "billing") return (d.lines || []).map(l => `${l.invoice} ${usd(l.amount)} → ${l.decision.toLowerCase()}`).join(" · ");
@@ -367,7 +373,7 @@ function panelView(d, pid) {
       acts.length ? btn("Draft message", () => ask(draftFor(acts[0].role, pid, acts[0].do, acts[0].due === "now" ? "today" : acts[0].due)), true) : null),
     el("h2", {}, `Panel ${pid}` + (p.description ? ` · ${p.description}` : "") + (held ? ` · ${usd(held)} on hold` : "")),
     toastEl(),
-    el("div", { class: "steps" }, STAGES.map(([k, t], i) => {
+    el("div", { class: "steps" }, stagesOf(d).map(([k, t], i) => {
       const s = p[k];
       const label = s ? (k === "billing" && s.detail && s.detail.decision ? s.detail.decision : s.status) : null;
       const ids = findingsFor(pid, k);

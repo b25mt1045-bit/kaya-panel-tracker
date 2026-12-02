@@ -46,9 +46,12 @@ def build(res: AgentResult) -> list[Action]:
         pid = fs[0].panel_id
         rel = res.panels[pid].release if pid in res.panels else None
         slack = rel.detail.get("slack_days") if rel and any(f.check == "release" for f in fs) else None
+        hold = next((res.panels[pid].readiness.detail for f in fs if f.check == "readiness" and f.status == "EARLY"), None)
         money = sum(_money(res, f) for f in fs) or None
         due = ("now" if (slack is not None and slack < 0) or money else
-               rel.detail.get("release_by") if slack is not None else None)
+               rel.detail.get("release_by") if slack is not None else hold["ask_by"] if hold else None)
+        if slack is None and hold:  # a release deadline on the same panel always comes first
+            slack = hold["ask_days_left"]
         ask_fs = [f for f in fs if not (f.agent == "invoice" and any(g.agent == "receiving" for g in fs))]
         asks = list(dict.fromkeys(f.question_for_human or f.suggested_action or f.reason for f in ask_fs))
         do = " ".join(asks)

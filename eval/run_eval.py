@@ -21,7 +21,7 @@ sys.path.insert(0, str(ROOT))
 from panel_tracker import pipeline  # noqa: E402
 
 PROJECTS = ROOT / "data" / "projects"
-CHECKS = ["release", "missing_approvals", "release_by", "commitment", "deviations", "receipt", "billing"]
+CHECKS = ["release", "missing_approvals", "release_by", "commitment", "deviations", "readiness", "days_early", "receipt", "billing"]
 
 
 def score_project(project: Path) -> dict:
@@ -40,7 +40,8 @@ def score_project(project: Path) -> dict:
     for pid, want in labels["panels"].items():
         st = res.panels.get(pid)
         if st is None:
-            rows += [[c, "abstained", 0.0, True] for c in CHECKS[:-1] if c != "release_by" or "release_by" in want]
+            rows += [[c, "abstained", 0.0, True] for c in CHECKS[:-1]
+                     if c not in ("release_by", "readiness", "days_early") or c in want]
             continue
         rel = st.release
         add("release", "release", pid, rel and rel.status, want["release"], rel)
@@ -59,6 +60,12 @@ def score_project(project: Path) -> dict:
             sent = any((pid, f"compliance:{a}") in human for a in got_dev)
             rows.append(["deviations", "correct" if got_dev == want["deviations"] else "wrong",
                          st.compliance.confidence if st.compliance else 0.9, sent])
+        site = st.readiness
+        if "readiness" in want:
+            add("readiness", "readiness", pid, site and site.status, want["readiness"], site)
+            add("days_early", "readiness", pid, site and site.detail.get("days_early", 0), want["days_early"], site)
+        elif site is not None:  # no schedule, or already shipped: the check must stay silent
+            rows.append(["readiness", "wrong", site.confidence, (pid, "readiness") in human])
         add("receipt", "receipt", pid, st.receipt and st.receipt.status, want["receipt"], st.receipt)
 
     bills = {(f.id.split(":")[1], f.panel_id): f for f in res.findings
@@ -140,7 +147,7 @@ def main() -> None:
         import test_pipeline_offline as t
 
         from panel_tracker import llm
-        llm.extract = t.fake_extract
+        llm.extract, llm.transcribe_image = t.fake_extract, t.fake_transcribe
     pick = {"alpha": lambda n: n == "alpha", "dev": lambda n: n.startswith("eval_dev_"),
             "holdout": lambda n: n.startswith("eval_holdout_"), "all": lambda n: True}[a.split]
     projects = sorted(p for p in PROJECTS.iterdir() if p.is_dir() and pick(p.name))

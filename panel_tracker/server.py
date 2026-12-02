@@ -119,7 +119,7 @@ def _full(project_dir: str, as_of: str | None) -> tuple[AgentResult, str | None]
 
 
 # ---- "what changed": a small snapshot per project after each dashboard run, diffed on refresh ----
-STAGES = ("release", "commitment", "compliance", "receipt", "billing")
+STAGES = ("release", "commitment", "compliance", "readiness", "receipt", "billing")
 
 
 def _label(stage: str, st) -> str | None:
@@ -204,7 +204,7 @@ def picker_md(data: dict) -> str:
 
 def dashboard_data(res: AgentResult, todo: list[actions.Action], as_of: str | None) -> dict:
     """Everything the dashboard draws, already computed: the UI makes no model or tool calls."""
-    stages = ("release", "commitment", "compliance", "receipt", "billing")
+    stages = STAGES
     st = lambda s: {"status": s.status, "detail": s.detail} if s else None
     cite = lambda c: {"file": c.file, "page": c.page, "quote": c.quote, "verified": c.verified,
                       "photo": bool(c.locator and "transcribed" in c.locator)}

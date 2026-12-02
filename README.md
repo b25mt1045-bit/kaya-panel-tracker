@@ -15,6 +15,8 @@ On a data center job, electrical panels sit on the critical path, and the facts 
 | **4. PO & Invoice Reconciliation** | Is each invoice line allowed by the PO (as amended), its billing clause and the receipts? | `APPROVE` · `HOLD` · `REJECT` with `BILLED_BEFORE_ALLOWED`, `DUPLICATE`, `PRICE_MISMATCH`, `QTY_MISMATCH`, `OVER_PO_TOTAL` |
 | **Action list** | What should the team do today? | Ranked actions: overdue releases, then money on hold, then upcoming deadlines |
 
+**Site readiness:** when the project includes a site schedule that maps panels to rooms, specialist 2 also flags any unshipped panel that would arrive before its electrical room is ready (`EARLY` · `READY` · `UNKNOWN`), with the days in storage and a request to hold the shipment; without a schedule it stays silent.
+
 Each specialist works on its own (Amber can call just the one a step needs), and each one's output can be passed to the next as `upstream`.
 
 ---
@@ -140,11 +142,11 @@ The harness compares every agent answer with each project's ground truth and rep
 
 | Run | Checks correct | Citations verified | Confident wrong |
 |---|---|---|---|
-| Holdout, 6 projects, live Gemini (re-run 2026-12-01, after the real-document fixes) | 386 / 386 | 545 / 545 | 0 |
-| Alpha (demo project), live Gemini | 72 / 72 | 70 / 70 | 0 |
-| Dev, 6 projects, rules only (model stubbed) | 393 / 393 | 469 / 469 | 0 |
+| Holdout, 6 projects, live Gemini (re-run 2026-12-02, with 16 new site-readiness checks) | 402 / 402 | 570 / 570 | 0 |
+| Alpha (demo project), live Gemini | 88 / 88 | 97 / 97 | 0 |
+| Dev, 6 projects, rules only (model stubbed) | 423 / 423 | 555 / 555 | 0 |
 
-Measured 2026-11-30, holdout re-run 2026-12-01 on the current code (free-tier quota left only `gemini-3.1-flash-lite`, the smallest fallback model, and it still scored 386 / 386). The project timelines were later made fully consistent (nothing dated after "today"), which changed dates but not any expected status; the latest report is in [`eval/report_holdout.md`](eval/report_holdout.md).
+Measured 2026-11-30, holdout re-run 2026-12-01 on the current code (free-tier quota left only `gemini-3.1-flash-lite`, the smallest fallback model, and it still scored 386 / 386). The 2026-12-02 run reuses those saved answers; only the two new site schedules (alpha and one holdout project) were read live. The project timelines were later made fully consistent (nothing dated after "today"), which changed dates but not any expected status; the latest report is in [`eval/report_holdout.md`](eval/report_holdout.md).
 
 ### Real-document test
 

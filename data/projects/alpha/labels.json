@@ -40,7 +40,9 @@
       "deviations": [],
       "receipt": "NOT_SHIPPED",
       "release_by": "2027-01-09",
-      "slack_days": 10
+      "slack_days": 10,
+      "readiness": "EARLY",
+      "days_early": 20
     },
     "P-06": {
       "release": "ON_HOLD",
@@ -51,7 +53,9 @@
       "deviations": [],
       "receipt": "NOT_SHIPPED",
       "release_by": "2026-11-29",
-      "slack_days": -31
+      "slack_days": -31,
+      "readiness": "READY",
+      "days_early": 0
     },
     "P-07": {
       "release": "ON_HOLD",
@@ -62,7 +66,9 @@
       "deviations": [],
       "receipt": "NOT_SHIPPED",
       "release_by": "2026-12-22",
-      "slack_days": -8
+      "slack_days": -8,
+      "readiness": "READY",
+      "days_early": 0
     },
     "P-08": {
       "release": "ON_HOLD",
@@ -74,7 +80,9 @@
       "deviations": [],
       "receipt": "NOT_SHIPPED",
       "release_by": "2026-12-06",
-      "slack_days": -24
+      "slack_days": -24,
+      "readiness": "READY",
+      "days_early": 0
     },
     "P-09": {
       "release": "ON_HOLD",
@@ -86,7 +94,9 @@
       "deviations": [],
       "receipt": "NOT_SHIPPED",
       "release_by": "2026-11-04",
-      "slack_days": -56
+      "slack_days": -56,
+      "readiness": "READY",
+      "days_early": 0
     },
     "P-10": {
       "release": "NOT_SUBMITTED",
@@ -98,7 +108,9 @@
       "deviations": [],
       "receipt": "NOT_SHIPPED",
       "release_by": "2026-12-31",
-      "slack_days": 1
+      "slack_days": 1,
+      "readiness": "READY",
+      "days_early": 0
     },
     "P-11": {
       "release": "NOT_SUBMITTED",
@@ -110,7 +122,9 @@
       "deviations": [],
       "receipt": "NOT_SHIPPED",
       "release_by": "2027-02-11",
-      "slack_days": 43
+      "slack_days": 43,
+      "readiness": "READY",
+      "days_early": 0
     },
     "P-12": {
       "release": "NOT_SUBMITTED",
@@ -122,7 +136,9 @@
       "deviations": [],
       "receipt": "NOT_SHIPPED",
       "release_by": "2027-03-15",
-      "slack_days": 75
+      "slack_days": 75,
+      "readiness": "UNKNOWN",
+      "days_early": 0
     }
   },
   "invoice_lines": [

@@ -18,7 +18,9 @@
       "deviations": [],
       "receipt": "NOT_SHIPPED",
       "release_by": "2027-01-31",
-      "slack_days": 31
+      "slack_days": 31,
+      "readiness": "READY",
+      "days_early": 0
     },
     "PNL-003": {
       "release": "ON_HOLD",
@@ -29,14 +31,18 @@
       "deviations": [],
       "receipt": "NOT_SHIPPED",
       "release_by": "2027-01-07",
-      "slack_days": 7
+      "slack_days": 7,
+      "readiness": "READY",
+      "days_early": 0
     },
     "PNL-004": {
       "release": "RELEASABLE",
       "missing_approvals": [],
       "commitment": "AT_RISK",
       "deviations": [],
-      "receipt": "NOT_SHIPPED"
+      "receipt": "NOT_SHIPPED",
+      "readiness": "EARLY",
+      "days_early": 16
     },
     "PNL-005": {
       "release": "ON_HOLD",
@@ -47,7 +53,9 @@
       "deviations": [],
       "receipt": "NOT_SHIPPED",
       "release_by": "2026-12-19",
-      "slack_days": -12
+      "slack_days": -12,
+      "readiness": "READY",
+      "days_early": 0
     },
     "PNL-006": {
       "release": "NOT_SUBMITTED",
@@ -59,7 +67,9 @@
       "deviations": [],
       "receipt": "NOT_SHIPPED",
       "release_by": "2027-04-29",
-      "slack_days": 119
+      "slack_days": 119,
+      "readiness": "UNKNOWN",
+      "days_early": 0
     },
     "PNL-007": {
       "release": "ON_HOLD",
@@ -70,7 +80,9 @@
       "deviations": [],
       "receipt": "NOT_SHIPPED",
       "release_by": "2026-12-22",
-      "slack_days": -9
+      "slack_days": -9,
+      "readiness": "UNKNOWN",
+      "days_early": 0
     },
     "PNL-008": {
       "release": "ON_HOLD",
@@ -81,14 +93,18 @@
       "deviations": [],
       "receipt": "NOT_SHIPPED",
       "release_by": "2026-10-30",
-      "slack_days": -62
+      "slack_days": -62,
+      "readiness": "EARLY",
+      "days_early": 25
     },
     "PNL-009": {
       "release": "RELEASABLE",
       "missing_approvals": [],
       "commitment": "AT_RISK",
       "deviations": [],
-      "receipt": "NOT_SHIPPED"
+      "receipt": "NOT_SHIPPED",
+      "readiness": "READY",
+      "days_early": 0
     },
     "PNL-010": {
       "release": "RELEASABLE",

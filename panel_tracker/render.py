@@ -10,9 +10,9 @@ from .schema import AgentResult, Finding, PanelState
 
 # green = done/fine, yellow = needs attention, red = problem, white = not started yet
 DOT = {
-    "RELEASABLE": "🟢", "ON_TRACK": "🟢", "COMPLIES": "🟢", "RECEIVED": "🟢", "OK": "🟢",
+    "RELEASABLE": "🟢", "ON_TRACK": "🟢", "COMPLIES": "🟢", "RECEIVED": "🟢", "READY": "🟢", "OK": "🟢",
     "ON_HOLD": "🟡", "AT_RISK": "🟡", "RECEIVED_WITH_EXCEPTION": "🟡", "PARTIALLY_RECEIVED": "🟡",
-    "SHIPPED_NOT_RECEIVED": "🟡", "MISSING": "🟡", "UNCERTAIN": "🟡",
+    "SHIPPED_NOT_RECEIVED": "🟡", "MISSING": "🟡", "EARLY": "🟡", "UNKNOWN": "🟡", "UNCERTAIN": "🟡",
     "NOT_SUBMITTED": "🔴", "DEVIATES": "🔴", "COMMITTED_NOT_RELEASED": "🔴", "RECEIVED_NOT_SHIPPED": "🔴",
     "BILLED_BEFORE_ALLOWED": "🔴", "DUPLICATE": "🔴", "PRICE_MISMATCH": "🔴", "QTY_MISMATCH": "🔴",
     "OVER_PO_TOTAL": "🔴", "MISSING_EVIDENCE": "🔴",
@@ -53,9 +53,10 @@ def actions_md(todo: list[Action], project: str, as_of: str | None) -> str:
 
 
 def panels_md(res: AgentResult) -> str:
+    site = any(st.readiness for st in res.panels.values())  # no site schedule, no column
     out = [f"### Panel status: {res.project_id}", "",
-           "| Panel | Release | Release by | Supplier | Spec | Site receipt | Billing |",
-           "|---|---|---|---|---|---|---|"]
+           f"| Panel | Release | Release by | Supplier | Spec |{' Room ready |' if site else ''} Site receipt | Billing |",
+           "|---|---|---|---|---|---|---|" + ("---|" if site else "")]
     for pid, st in res.panels.items():
         rb = st.release.detail.get("release_by") if st.release else None
         slack = st.release.detail.get("slack_days") if st.release else None
@@ -63,6 +64,7 @@ def panels_md(res: AgentResult) -> str:
         bill = (f"{label(st.billing.status)} → {st.billing.detail.get('decision', '')}" if st.billing else "–")
         out.append(f"| **{pid}** | {label(st.release and st.release.status)} | {rb} | "
                    f"{label(st.commitment and st.commitment.status)} | {label(st.compliance and st.compliance.status)} | "
+                   + (f"{label(st.readiness and st.readiness.status)} | " if site else "") +
                    f"{label(st.receipt and st.receipt.status)} | {bill} |")
     if res.unresolved:
         out += ["", "**Could not verify (no guess made):**"] + [f"- {u}" for u in res.unresolved]
@@ -85,7 +87,7 @@ def finding_md(f: Finding) -> str:
 
 def panel_md(pid: str, st: PanelState, findings: list[Finding]) -> str:
     rows = [("Release", st.release), ("Supplier", st.commitment), ("Spec", st.compliance),
-            ("Site receipt", st.receipt), ("Billing", st.billing)]
+            *([("Room ready", st.readiness)] if st.readiness else []), ("Site receipt", st.receipt), ("Billing", st.billing)]
     out = [f"### Panel {pid}" + (f": {st.description}" if st.description else ""), "",
            "| Stage | Status |", "|---|---|"]
     out += [f"| {name} | {label(s.status) if s else '–'} |" for name, s in rows]

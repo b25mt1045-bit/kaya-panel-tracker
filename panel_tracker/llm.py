@@ -184,6 +184,8 @@ Rules you must follow:
 def extract(output_model: type[M], instruction: str, docs: list[Document], stats: RunStats,
             model: str | None = None) -> M | None:
     """Run one structured extraction over ``docs``. Returns None on refusal or failure."""
+    if not docs:  # asked to read nothing, the model once invented a whole PO
+        return None
     model = model or EXTRACT_MODEL
     doc_text = "\n\n".join(d.as_prompt_text() for d in docs)
     payload = {"provider": PROVIDER, "model": model, "thinking": THINKING, "schema": output_model.model_json_schema(),

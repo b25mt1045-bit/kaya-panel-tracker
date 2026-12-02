@@ -4,6 +4,7 @@ citation checking, finding construction and the MCP server factory."""
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
@@ -42,6 +43,26 @@ class _DocType(BaseModel):
 
 class _DocTypes(BaseModel):
     docs: list[_DocType]
+
+
+# A file that looks like a schedule of rooms or areas is routed in a request of its own, the only one that offers
+# site_schedule. Every other document is routed exactly as before that type existed (same request, same saved answer).
+class _SiteDocType(BaseModel):
+    file: str
+    doc_type: Literal[DocTypeName, "site_schedule"]
+
+
+class _SiteDocTypes(BaseModel):
+    docs: list[_SiteDocType]
+
+
+_SCHEDULE = re.compile(r"schedule|look-?\s?ahead|programme|milestone|turnover|handover|readiness", re.I)
+_ROOM = re.compile(r"\b(rooms?|rms?|areas?|spaces?|buildings?|bldgs?)\b", re.I)
+
+
+def looks_like_schedule(d: Document) -> bool:
+    head = (d.pages[0] if d.pages else "")[:1500]
+    return bool(_SCHEDULE.search(head) and _ROOM.search(head))
 
 
 class POLine(BaseModel):
@@ -123,12 +144,15 @@ def load(project_dir: str | Path) -> Project:
     for d in docs:
         llm.transcribe_image(d, stats)
     heads = [replace(d, pages=[(d.pages[0] if d.pages else "")[:1500]]) for d in docs]
-    got = llm.extract(
-        _DocTypes,
-        "Classify every document by its type. Return one entry per file, using the exact file name shown in the page markers.",
-        heads, stats, model=llm.FAST_MODEL,
-    )
-    types = {t.file: t.doc_type for t in got.docs} if got else {}
+    ask = "Classify every document by its type. Return one entry per file, using the exact file name shown in the page markers."
+    site = [h for h in heads if looks_like_schedule(h)]
+    rest = [h for h in heads if h not in site]
+    got = [llm.extract(_DocTypes, ask, rest, stats, model=llm.FAST_MODEL)]
+    if site:
+        got.append(llm.extract(
+            _SiteDocTypes, ask + " Use site_schedule only for a construction or room-readiness schedule that says when rooms "
+            "or areas are ready; a submittal log or a supplier's own delivery dates are not one.", site, stats, model=llm.FAST_MODEL))
+    types = {t.file: t.doc_type for g in got if g for t in g.docs}
     return Project(root.name, root, docs, types, stats)
 
 
@@ -218,7 +242,8 @@ def new_result(agent: str, p: Project, po: POExtract | None) -> AgentResult:
     for tag, ln in known_panels(po, p).items():
         r.panels[tag] = PanelState(panel_id=tag, po_line=ln.line, description=ln.description)
     if po is None:
-        r.unresolved.append("No readable purchase order found; cannot list the panels on order.")
+        r.unresolved.append("No readable purchase order found; cannot list the panels on order." if p.types or not p.docs else
+                            "The documents could not be sorted (the model was unavailable), so nothing was checked. Try again.")
     return r
 
 

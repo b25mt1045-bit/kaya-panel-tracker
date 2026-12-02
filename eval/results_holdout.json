@@ -63,67 +63,13 @@
         false
       ],
       [
-        "receipt",
+        "readiness",
         "correct",
         0.9,
         false
       ],
       [
-        "release",
-        "correct",
-        0.95,
-        true
-      ],
-      [
-        "missing_approvals",
-        "correct",
-        0.95,
-        true
-      ],
-      [
-        "release_by",
-        "correct",
-        0.95,
-        true
-      ],
-      [
-        "commitment",
-        "correct",
-        0.9,
-        false
-      ],
-      [
-        "deviations",
-        "correct",
-        0.9,
-        false
-      ],
-      [
-        "receipt",
-        "correct",
-        0.9,
-        false
-      ],
-      [
-        "release",
-        "correct",
-        0.95,
-        false
-      ],
-      [
-        "missing_approvals",
-        "correct",
-        0.95,
-        false
-      ],
-      [
-        "commitment",
-        "correct",
-        0.95,
-        true
-      ],
-      [
-        "deviations",
+        "days_early",
         "correct",
         0.9,
         false
@@ -160,6 +106,108 @@
       ],
       [
         "deviations",
+        "correct",
+        0.9,
+        false
+      ],
+      [
+        "readiness",
+        "correct",
+        0.9,
+        false
+      ],
+      [
+        "days_early",
+        "correct",
+        0.9,
+        false
+      ],
+      [
+        "receipt",
+        "correct",
+        0.9,
+        false
+      ],
+      [
+        "release",
+        "correct",
+        0.95,
+        false
+      ],
+      [
+        "missing_approvals",
+        "correct",
+        0.95,
+        false
+      ],
+      [
+        "commitment",
+        "correct",
+        0.95,
+        true
+      ],
+      [
+        "deviations",
+        "correct",
+        0.9,
+        false
+      ],
+      [
+        "readiness",
+        "correct",
+        0.95,
+        true
+      ],
+      [
+        "days_early",
+        "correct",
+        0.95,
+        true
+      ],
+      [
+        "receipt",
+        "correct",
+        0.9,
+        false
+      ],
+      [
+        "release",
+        "correct",
+        0.95,
+        true
+      ],
+      [
+        "missing_approvals",
+        "correct",
+        0.95,
+        true
+      ],
+      [
+        "release_by",
+        "correct",
+        0.95,
+        true
+      ],
+      [
+        "commitment",
+        "correct",
+        0.9,
+        false
+      ],
+      [
+        "deviations",
+        "correct",
+        0.9,
+        false
+      ],
+      [
+        "readiness",
+        "correct",
+        0.9,
+        false
+      ],
+      [
+        "days_early",
         "correct",
         0.9,
         false
@@ -201,6 +249,18 @@
         false
       ],
       [
+        "readiness",
+        "correct",
+        0.9,
+        true
+      ],
+      [
+        "days_early",
+        "correct",
+        0.9,
+        true
+      ],
+      [
         "receipt",
         "correct",
         0.9,
@@ -237,6 +297,18 @@
         false
       ],
       [
+        "readiness",
+        "correct",
+        0.95,
+        true
+      ],
+      [
+        "days_early",
+        "correct",
+        0.95,
+        true
+      ],
+      [
         "receipt",
         "correct",
         0.9,
@@ -273,6 +345,18 @@
         false
       ],
       [
+        "readiness",
+        "correct",
+        0.95,
+        true
+      ],
+      [
+        "days_early",
+        "correct",
+        0.95,
+        true
+      ],
+      [
         "receipt",
         "correct",
         0.9,
@@ -300,6 +384,18 @@
         "deviations",
         "correct",
         0.9,
+        false
+      ],
+      [
+        "readiness",
+        "correct",
+        0.95,
+        false
+      ],
+      [
+        "days_early",
+        "correct",
+        0.95,
         false
       ],
       [
@@ -423,18 +519,16 @@
         false
       ]
     ],
-    "citations": 89,
-    "citations_verified": 89,
+    "citations": 114,
+    "citations_verified": 114,
     "run_stats": {
-      "model_calls": 9,
-      "tokens_in": 9089,
-      "tokens_out": 10602,
+      "model_calls": 0,
+      "tokens_in": 0,
+      "tokens_out": 0,
       "cache_read_tokens": 0,
       "cost_usd": 0.0,
-      "latency_ms": 153912,
-      "models": [
-        "gemini-3.1-flash-lite"
-      ]
+      "latency_ms": 0,
+      "models": []
     },
     "unresolved": []
   },
@@ -793,15 +887,13 @@
     "citations": 88,
     "citations_verified": 88,
     "run_stats": {
-      "model_calls": 7,
-      "tokens_in": 8933,
-      "tokens_out": 10793,
+      "model_calls": 0,
+      "tokens_in": 0,
+      "tokens_out": 0,
       "cache_read_tokens": 0,
       "cost_usd": 0.0,
-      "latency_ms": 110127,
-      "models": [
-        "gemini-3.1-flash-lite"
-      ]
+      "latency_ms": 0,
+      "models": []
     },
     "unresolved": []
   },
@@ -1166,15 +1258,13 @@
     "citations": 79,
     "citations_verified": 79,
     "run_stats": {
-      "model_calls": 5,
-      "tokens_in": 4113,
-      "tokens_out": 7368,
+      "model_calls": 0,
+      "tokens_in": 0,
+      "tokens_out": 0,
       "cache_read_tokens": 0,
       "cost_usd": 0.0,
-      "latency_ms": 81539,
-      "models": [
-        "gemini-3.1-flash-lite"
-      ]
+      "latency_ms": 0,
+      "models": []
     },
     "unresolved": []
   },
@@ -1689,15 +1779,13 @@
     "citations": 122,
     "citations_verified": 122,
     "run_stats": {
-      "model_calls": 7,
-      "tokens_in": 11730,
-      "tokens_out": 15467,
+      "model_calls": 0,
+      "tokens_in": 0,
+      "tokens_out": 0,
       "cache_read_tokens": 0,
       "cost_usd": 0.0,
-      "latency_ms": 264741,
-      "models": [
-        "gemini-3.1-flash-lite"
-      ]
+      "latency_ms": 0,
+      "models": []
     },
     "unresolved": []
   },
@@ -2104,15 +2192,13 @@
     "citations": 96,
     "citations_verified": 96,
     "run_stats": {
-      "model_calls": 8,
-      "tokens_in": 9918,
-      "tokens_out": 10804,
+      "model_calls": 0,
+      "tokens_in": 0,
+      "tokens_out": 0,
       "cache_read_tokens": 0,
       "cost_usd": 0.0,
-      "latency_ms": 377940,
-      "models": [
-        "gemini-3.1-flash-lite"
-      ]
+      "latency_ms": 0,
+      "models": []
     },
     "unresolved": []
   },
@@ -2417,15 +2503,13 @@
     "citations": 71,
     "citations_verified": 71,
     "run_stats": {
-      "model_calls": 8,
-      "tokens_in": 8505,
-      "tokens_out": 8237,
+      "model_calls": 0,
+      "tokens_in": 0,
+      "tokens_out": 0,
       "cache_read_tokens": 0,
       "cost_usd": 0.0,
-      "latency_ms": 148930,
-      "models": [
-        "gemini-3.1-flash-lite"
-      ]
+      "latency_ms": 0,
+      "models": []
     },
     "unresolved": []
   }

@@ -153,6 +153,18 @@
         false
       ],
       [
+        "readiness",
+        "correct",
+        0.9,
+        true
+      ],
+      [
+        "days_early",
+        "correct",
+        0.9,
+        true
+      ],
+      [
         "receipt",
         "correct",
         0.9,
@@ -189,73 +201,13 @@
         false
       ],
       [
-        "receipt",
+        "readiness",
         "correct",
         0.9,
         false
       ],
       [
-        "release",
-        "correct",
-        0.95,
-        true
-      ],
-      [
-        "missing_approvals",
-        "correct",
-        0.95,
-        true
-      ],
-      [
-        "release_by",
-        "correct",
-        0.95,
-        true
-      ],
-      [
-        "commitment",
-        "correct",
-        0.9,
-        false
-      ],
-      [
-        "deviations",
-        "correct",
-        0.9,
-        false
-      ],
-      [
-        "receipt",
-        "correct",
-        0.9,
-        false
-      ],
-      [
-        "release",
-        "correct",
-        0.95,
-        true
-      ],
-      [
-        "missing_approvals",
-        "correct",
-        0.95,
-        true
-      ],
-      [
-        "release_by",
-        "correct",
-        0.95,
-        true
-      ],
-      [
-        "commitment",
-        "correct",
-        0.9,
-        false
-      ],
-      [
-        "deviations",
+        "days_early",
         "correct",
         0.9,
         false
@@ -297,6 +249,114 @@
         false
       ],
       [
+        "readiness",
+        "correct",
+        0.9,
+        false
+      ],
+      [
+        "days_early",
+        "correct",
+        0.9,
+        false
+      ],
+      [
+        "receipt",
+        "correct",
+        0.9,
+        false
+      ],
+      [
+        "release",
+        "correct",
+        0.95,
+        true
+      ],
+      [
+        "missing_approvals",
+        "correct",
+        0.95,
+        true
+      ],
+      [
+        "release_by",
+        "correct",
+        0.95,
+        true
+      ],
+      [
+        "commitment",
+        "correct",
+        0.9,
+        false
+      ],
+      [
+        "deviations",
+        "correct",
+        0.9,
+        false
+      ],
+      [
+        "readiness",
+        "correct",
+        0.9,
+        false
+      ],
+      [
+        "days_early",
+        "correct",
+        0.9,
+        false
+      ],
+      [
+        "receipt",
+        "correct",
+        0.9,
+        false
+      ],
+      [
+        "release",
+        "correct",
+        0.95,
+        true
+      ],
+      [
+        "missing_approvals",
+        "correct",
+        0.95,
+        true
+      ],
+      [
+        "release_by",
+        "correct",
+        0.95,
+        true
+      ],
+      [
+        "commitment",
+        "correct",
+        0.9,
+        false
+      ],
+      [
+        "deviations",
+        "correct",
+        0.9,
+        false
+      ],
+      [
+        "readiness",
+        "correct",
+        0.9,
+        false
+      ],
+      [
+        "days_early",
+        "correct",
+        0.9,
+        false
+      ],
+      [
         "receipt",
         "correct",
         0.9,
@@ -333,37 +393,13 @@
         false
       ],
       [
-        "receipt",
+        "readiness",
         "correct",
         0.9,
         false
       ],
       [
-        "release",
-        "correct",
-        0.9025,
-        true
-      ],
-      [
-        "missing_approvals",
-        "correct",
-        0.9025,
-        true
-      ],
-      [
-        "release_by",
-        "correct",
-        0.9025,
-        true
-      ],
-      [
-        "commitment",
-        "correct",
-        0.9,
-        false
-      ],
-      [
-        "deviations",
+        "days_early",
         "correct",
         0.9,
         false
@@ -403,6 +439,66 @@
         "correct",
         0.9,
         false
+      ],
+      [
+        "readiness",
+        "correct",
+        0.9,
+        false
+      ],
+      [
+        "days_early",
+        "correct",
+        0.9,
+        false
+      ],
+      [
+        "receipt",
+        "correct",
+        0.9,
+        false
+      ],
+      [
+        "release",
+        "correct",
+        0.9025,
+        true
+      ],
+      [
+        "missing_approvals",
+        "correct",
+        0.9025,
+        true
+      ],
+      [
+        "release_by",
+        "correct",
+        0.9025,
+        true
+      ],
+      [
+        "commitment",
+        "correct",
+        0.9,
+        false
+      ],
+      [
+        "deviations",
+        "correct",
+        0.9,
+        false
+      ],
+      [
+        "readiness",
+        "correct",
+        0.9,
+        true
+      ],
+      [
+        "days_early",
+        "correct",
+        0.9,
+        true
       ],
       [
         "receipt",
@@ -435,18 +531,16 @@
         true
       ]
     ],
-    "citations": 70,
-    "citations_verified": 70,
+    "citations": 97,
+    "citations_verified": 97,
     "run_stats": {
-      "model_calls": 3,
-      "tokens_in": 2225,
-      "tokens_out": 4295,
+      "model_calls": 0,
+      "tokens_in": 0,
+      "tokens_out": 0,
       "cache_read_tokens": 0,
       "cost_usd": 0.0,
-      "latency_ms": 47446,
-      "models": [
-        "gemini-3.1-flash-lite"
-      ]
+      "latency_ms": 0,
+      "models": []
     },
     "unresolved": []
   }

@@ -82,6 +82,13 @@ class CommitmentStatus(str, Enum):
     UNCERTAIN = "UNCERTAIN"
 
 
+class ReadinessStatus(str, Enum):  # only when the project has a site schedule
+    READY = "READY"
+    EARLY = "EARLY"  # would arrive before its electrical room is ready
+    UNKNOWN = "UNKNOWN"  # room or date missing from, or contradicted in, the schedule
+    UNCERTAIN = "UNCERTAIN"
+
+
 class ReceiptStatus(str, Enum):
     RECEIVED = "RECEIVED"
     RECEIVED_WITH_EXCEPTION = "RECEIVED_WITH_EXCEPTION"
@@ -127,6 +134,7 @@ class PanelState(BaseModel):
     release: StageState | None = None
     commitment: StageState | None = None
     compliance: StageState | None = None
+    readiness: StageState | None = None
     receipt: StageState | None = None
     billing: StageState | None = None
 
@@ -164,6 +172,6 @@ class AgentResult(BaseModel):
             if mine is None:
                 self.panels[pid] = up.model_copy(deep=True)
                 continue
-            for stage in ("release", "commitment", "compliance", "receipt", "billing"):
+            for stage in ("release", "commitment", "compliance", "readiness", "receipt", "billing"):
                 if getattr(mine, stage) is None and getattr(up, stage) is not None:
                     setattr(mine, stage, getattr(up, stage).model_copy(deep=True))
