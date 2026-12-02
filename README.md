@@ -4,6 +4,9 @@
 
 On a data center job, electrical panels sit on the critical path, and the facts about each one are scattered across four places: the submittal log, the supplier's acknowledgement, the site delivery receipts and the invoices. Panel Tracker is a suite of four specialists that Amber can call. Together they follow every panel from design approval to invoice review, and turn the result into a to-do list: who must do what, by when, and how much money is on hold. Every answer cites the file, page and exact quote it came from.
 
+![The Panel Tracker dashboard inside Claude: USD 26,500 of invoices on hold, 4 releases overdue, and a ranked to-do list that names who must act and by when](docs/img/what_to_do_today.png)
+<sub>The interactive dashboard Panel Tracker draws inside Claude Desktop for the demo project *alpha* (synthetic documents). Every number on it is backed by a quote from a document.</sub>
+
 | Specialist | Answers | Output per panel |
 |---|---|---|
 | **1. Approval & Release** | Can the buyer release it for manufacture? Which approval is missing? By when must it be released to arrive on time? | `RELEASABLE` · `ON_HOLD` · `NOT_SUBMITTED`, the missing approvals, release-by date, days of slack |
@@ -17,6 +20,8 @@ Each specialist works on its own (Amber can call just the one a step needs), and
 ---
 
 ## Quick start
+
+### From source
 
 Requires [uv](https://docs.astral.sh/uv/) (`curl -LsSf https://astral.sh/uv/install.sh | sh`) and a free Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey).
 
@@ -89,6 +94,20 @@ Every finding is structured JSON with sources, a confidence score, and a named p
 ```
 
 All four specialists share one schema ([`panel_tracker/schema.py`](panel_tracker/schema.py)): `AgentResult` → `panels` (per-panel state for each stage) and `findings` (each with `citations`, `confidence`, `needs_human`, `human_role`), plus `unresolved` (what the agent declined to guess) and `run_stats` (models, calls, tokens, cost, time).
+
+
+In the dashboard the same finding opens with its quotes. **View source** shows the cited page of the real PDF, with the quote highlighted, without leaving the chat:
+
+![Why P-04's invoice is on hold: billed before allowed, confidence 0.95, the site receiver is asked to confirm delivery, and page 2 of the purchase order opens with the billing clause highlighted](docs/img/evidence_view_source.png)
+
+### More screens
+
+| | |
+|---|---|
+| ![Portfolio overview: USD 198,350 on hold across three purchase orders, 5 releases overdue, each PO's most urgent action](docs/img/portfolio.png) | ![What changed after a refresh: a new signed delivery receipt moves P-04 from shipped-not-received to received, billing from hold to approve, and money on hold from USD 26,500 to 0](docs/img/what_changed.png) |
+| **Every PO at once.** Money on hold, overdue releases and each project's most urgent action, sorted worst first, with a filter for each role. | **New paperwork, one refresh.** Drop a signed receipt into the folder and press Refresh: the dashboard says exactly what moved and frees the USD 26,500. |
+| ![One panel's journey: release, supplier, spec, site receipt and billing, each with its status and the fact behind it](docs/img/panel_timeline.png) | ![A phone photo of a site delivery receipt shown as evidence, with the reading capped at confidence 0.80 and the site receiver asked to confirm the signature](docs/img/photo_receipt_source.png) |
+| **One panel, five steps.** Approval, supplier promise, spec check, site receipt and billing, each clickable for its evidence. | **Photos count, carefully.** A phone photo of a receipt is read with vision, shown as the source, and capped at 0.80 confidence so a person confirms it. |
 
 ## How it earns trust
 
