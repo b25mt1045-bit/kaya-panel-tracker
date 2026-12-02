@@ -10,3 +10,4 @@ Kaya_Procurement_Project_Brief.docx
 .DS_Store
 # demo-only file, copied in during the "new evidence" scene
 data/projects/alpha/delivery_receipt_P-04.pdf
+dist/

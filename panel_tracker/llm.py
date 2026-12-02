@@ -13,7 +13,9 @@
 from __future__ import annotations
 
 import base64
+import contextvars
 import hashlib
+from contextlib import contextmanager
 import json
 import os
 import sys
@@ -146,16 +148,35 @@ def _call(model: str, system: str | None, parts: list, output_model: type[M], st
     return None if resp.stop_reason == "refusal" else resp.parsed_output
 
 
+class CacheMiss(Exception):
+    """Raised in cache-only mode when an answer would need a live model call."""
+
+
+_CACHE_ONLY = contextvars.ContextVar("panel_tracker_cache_only", default=False)
+
+
+@contextmanager
+def cache_only():
+    """Answer only from saved results: overviews must never wait on the model or use up quota."""
+    token = _CACHE_ONLY.set(True)
+    try:
+        yield
+    finally:
+        _CACHE_ONLY.reset(token)
+
+
 def _cached_call(key_payload: dict, output_model: type[M], call) -> M | None:
     key = hashlib.sha256(json.dumps(key_payload, sort_keys=True, default=str).encode()).hexdigest()
     cache_file = CACHE_DIR / f"{key}.json"
     if cache_file.exists():
-        out = json.loads(cache_file.read_text())["output"]
+        out = json.loads(cache_file.read_text(encoding="utf-8"))["output"]
         return output_model.model_validate(out) if out is not None else None
+    if _CACHE_ONLY.get():
+        raise CacheMiss(key)
     out = call()
     if out is not None:  # never cache a failure, or one outage would stick forever
         CACHE_DIR.mkdir(parents=True, exist_ok=True)
-        cache_file.write_text(json.dumps({"output": out.model_dump()}))
+        cache_file.write_text(json.dumps({"output": out.model_dump()}), encoding="utf-8")
     return out
 
 

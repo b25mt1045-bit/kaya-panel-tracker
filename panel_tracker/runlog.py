@@ -25,5 +25,5 @@ def log_run(result: AgentResult, tool: str, args: dict) -> None:
         "n_findings": len(result.findings),
         "n_needs_human": sum(f.needs_human for f in result.findings),
     }
-    with (LOG_DIR / f"{result.agent}.jsonl").open("a") as f:
+    with (LOG_DIR / f"{result.agent}.jsonl").open("a", encoding="utf-8") as f:
         f.write(json.dumps(entry) + "\n")

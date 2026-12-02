@@ -197,3 +197,34 @@ def test_what_changed_diff():
     md = changes_md(ch, "alpha")
     assert "USD 26,500 → **USD 0**" in md and "P-04 billing: hold → **approve**" in md
     assert "Nothing changed" in changes_md(diff(new, new), "alpha") and diff(None, new)["first_look"]
+
+
+def test_my_projects_new_project_and_empty_state(tmp_path, monkeypatch):
+    from panel_tracker import server
+    monkeypatch.setattr(server, "MY_DIR", tmp_path / "Panel Tracker")
+    monkeypatch.setenv("PANEL_TRACKER_NO_OPEN", "1")
+    assert server._key("Riverside DC") == server._key("riverside-dc") == "riverside_dc"
+    assert server._safe_name(' ../Ri/ver:side DC ') == "Riverside DC"
+    with pytest.raises(ValueError):
+        server._safe_name(" / ")
+    (tmp_path / "Panel Tracker" / "Riverside DC").mkdir(parents=True)
+    key, _ = server._resolve("riverside dc", None)
+    assert key.endswith("Riverside DC") and server.empty_state(key).structured_content["empty_project"]["name"] == "Riverside DC"
+    pk = server.picker_data()["picker"]
+    assert pk[0]["name"] == "Riverside DC" and pk[0]["group"] == "My projects" and pk[0]["documents"] == 0
+
+
+def test_portfolio_never_calls_the_model(tmp_path, monkeypatch):
+    import shutil
+    from pathlib import Path
+    from panel_tracker import llm, server
+    monkeypatch.setattr(server, "MY_DIR", tmp_path / "mine")
+    monkeypatch.setattr(llm, "CACHE_DIR", tmp_path / "empty_cache")  # nothing saved: every project is unread
+    monkeypatch.setattr(server, "_last", {})
+    (tmp_path / "mine" / "Empty PO").mkdir(parents=True)
+    (tmp_path / "mine" / "New PO").mkdir()
+    shutil.copy(Path(__file__).resolve().parents[1] / "data/projects/alpha/purchase_order.pdf", tmp_path / "mine" / "New PO")
+    monkeypatch.setattr(llm, "_call", lambda *a, **k: (_ for _ in ()).throw(AssertionError("live model call")))
+    rows = {r["name"]: r["state"] for r in server.portfolio_data()["rows"]}
+    assert rows["Empty PO"] == "empty" and rows["New PO"] == "unread" and rows["alpha"] == "unread"
+    assert "not read yet" in server.portfolio_md(server.portfolio_data())

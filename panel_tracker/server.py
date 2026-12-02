@@ -17,7 +17,7 @@ from typing import Annotated
 from mcp_types import CallToolResult, TextContent
 from pydantic import Field
 
-from . import actions, pipeline, render, sources
+from . import actions, llm, pipeline, render, sources
 from .agents import approval, commitment, invoice, receiving
 from .agents.common import as_of_date, resolve
 from .ids import panel_key
@@ -36,17 +36,34 @@ PROJECTS_DIR = Path(os.getenv("PANEL_TRACKER_PROJECTS_DIR", Path(__file__).resol
 REALDOC_DIR = Path(__file__).resolve().parents[1] / "data" / "realdoc"
 
 
+# The user's own projects: one subfolder per purchase order. The installer lets them pick this folder.
+MY_DIR = Path(os.getenv("PANEL_TRACKER_MY_PROJECTS") or Path.home() / "Documents" / "Panel Tracker").expanduser()
+GROUPS = ("My projects", "Demo", "Real-style paperwork", "Evaluation sets")
+
+
+def _key(name: str) -> str:
+    """How a project is looked up: 'Riverside DC', 'riverside-dc' and 'riverside_dc' are the same project."""
+    return name.strip().lower().replace(" ", "_").replace("-", "_")
+
+
 def _projects() -> dict[str, Path]:
     out = {}
-    for root in (PROJECTS_DIR, REALDOC_DIR):
+    for root in (MY_DIR, PROJECTS_DIR, REALDOC_DIR):
         if root.is_dir():
-            out |= {d.name.lower(): d for d in sorted(root.iterdir()) if d.is_dir() and d.name.lower() not in out}
+            out |= {_key(d.name): d for d in sorted(root.iterdir())
+                    if d.is_dir() and not d.name.startswith(".") and _key(d.name) not in out}
     return out
 
 
+def _group(d: Path) -> str:
+    return ("My projects" if d.parent == MY_DIR else "Demo" if d.name == "alpha"
+            else "Real-style paperwork" if d.parent == REALDOC_DIR else "Evaluation sets")
+
+
 def _project_order(name: str) -> tuple:
-    """Demo first, then the real-style projects, then the evaluation sets."""
-    return (name != "alpha", name.startswith("eval_"), name)
+    """Your own projects first, then the demo, the real-style projects and the evaluation sets."""
+    d = _projects().get(name)
+    return (GROUPS.index(_group(d)) if d else 9, name)
 
 
 def complete_value(arg: str, typed: str, project: str | None) -> list[str]:
@@ -57,7 +74,7 @@ def complete_value(arg: str, typed: str, project: str | None) -> list[str]:
         found = []
         for name in sorted(_projects(), key=_project_order):
             meta = _projects()[name] / "project.json"
-            desc = json.loads(meta.read_text()).get("description", "") if meta.exists() else ""
+            desc = json.loads(meta.read_text(encoding="utf-8")).get("description", "") if meta.exists() else ""
             if t in norm(name) or t in norm(desc):
                 found.append(name)
         return found[:100]
@@ -80,12 +97,12 @@ def _resolve(project: str, as_of: str | None) -> tuple[str, str | None]:
     otherwise deadlines are computed from today."""
     p = Path(project).expanduser()
     if not p.is_dir():
-        p = _projects().get(project.strip().lower().replace(" ", "_").replace("-", "_"))
+        p = _projects().get(_key(project))
         if p is None:
             raise ValueError(f"No project called {project!r}. Known projects: {', '.join(_projects()) or 'none'}; "
                              "or pass the path of a folder with the PO documents.")
     if as_of is None and (p / "project.json").exists():
-        as_of = json.loads((p / "project.json").read_text()).get("as_of")
+        as_of = json.loads((p / "project.json").read_text(encoding="utf-8")).get("as_of")
     as_of_date(as_of)  # validates YYYY-MM-DD
     return str(p.resolve()), as_of
 
@@ -97,6 +114,12 @@ def _reply(markdown: str, data: dict) -> CallToolResult:
 def _safe(fn) -> CallToolResult:
     try:
         return fn()
+    except llm.ConfigError:  # no API key: a setup card, not an error string
+        text = ("Panel Tracker needs a free Google Gemini API key before it can read documents. Get one at "
+                "https://aistudio.google.com/apikey (about 2 minutes, no card needed), then paste it in Claude: "
+                "Settings → Extensions → Panel Tracker → Gemini API key.")
+        return CallToolResult(content=[TextContent(type="text", text=text)], is_error=True,
+                              structured_content={"setup_needed": {"text": text, "link": "https://aistudio.google.com/apikey"}})
     except Exception as e:  # readable error for the calling agent, never a stack trace
         msg = f"{type(e).__name__}: {e}"
         return CallToolResult(content=[TextContent(type="text", text=f"Error: {msg}")],
@@ -144,12 +167,12 @@ def _snap_path(key: str) -> Path:
 def save_snapshot(key: str, snap: dict) -> None:
     path = _snap_path(key)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(snap, indent=1))
+    path.write_text(json.dumps(snap, indent=1), encoding="utf-8")
 
 
 def load_snapshot(key: str) -> dict | None:
     path = _snap_path(key)
-    return json.loads(path.read_text()) if path.exists() else None
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
 
 
 def diff(old: dict | None, new: dict) -> dict:
@@ -180,25 +203,91 @@ def changes_md(ch: dict, project: str) -> str:
     return "\n".join(out) if len(out) > 1 else f"Nothing changed on **{project}** since {ch['since'].replace('T', ' ')}."
 
 
+# ---- portfolio overview: every PO at once, worst first, never waiting on the model ----
+def _act(a: actions.Action) -> dict:
+    return {"role": render.ROLE.get(a.role, "Review"), "panel": a.panel_id, "do": a.do.split(" USD ")[0],
+            "due": a.due, "days_left": a.days_left, "money": a.money_on_hold}
+
+
+def portfolio_row(d: Path) -> dict:
+    """One project's line in the overview. Reads only saved answers: an unread project says so instead of waiting."""
+    key = str(d.resolve())
+    row = {"name": d.name, "group": _group(d)}
+    files = sorted(x.file for x in load_project(key))
+    if not files:
+        return row | {"state": "empty"}
+    try:
+        _, day = _resolve(key, None)
+        res = _last.get(key)
+        if res is None:
+            with llm.cache_only():
+                res = pipeline.run(key, day)
+            _last[key] = res
+    except llm.CacheMiss:
+        return row | {"state": "unread", "documents": len(files)}
+    except Exception as e:
+        return row | {"state": "error", "error": f"{type(e).__name__}: {e}"}
+    todo = actions.build(res)
+    c = dashboard_data(res, todo, day)["counts"]
+    by_role: dict[str, dict] = {}
+    for a in todo:
+        r = by_role.setdefault(render.ROLE.get(a.role, "Review"), {"count": 0, "money": 0, "top": _act(a)})
+        r["count"] += 1
+        r["money"] += a.money_on_hold or 0
+    snap = load_snapshot(key)
+    return row | {"state": "ok", "as_of": day, "documents": len(files), "panels": c["panels"],
+                  "money_on_hold": sum(a.money_on_hold or 0 for a in todo), "overdue": c["overdue"],
+                  "at_risk": c["at_risk"], "actions": c["actions"], "top": _act(todo[0]) if todo else None,
+                  "by_role": by_role, "changed": snap is not None and snap.get("files") != files}
+
+
+def portfolio_data() -> dict:
+    rows = [portfolio_row(d) for name, d in sorted(_projects().items(), key=lambda kv: _project_order(kv[0]))
+            if _group(d) != "Evaluation sets"]
+    urgency = lambda r: (-r["overdue"], -r["money_on_hold"], (r["top"] or {}).get("days_left") or 10**6)
+    ok = sorted((r for r in rows if r["state"] == "ok"), key=urgency)
+    rest = [r for r in rows if r["state"] != "ok"]
+    total = lambda k: sum(r[k] for r in ok)
+    return {"rows": ok + rest, "totals": {"projects": len(ok), "money_on_hold": total("money_on_hold"),
+            "overdue": total("overdue"), "at_risk": total("at_risk"), "actions": total("actions"),
+            "unread": sum(r["state"] == "unread" for r in rows)}}
+
+
+def portfolio_md(pf: dict) -> str:
+    t = pf["totals"]
+    out = [f"**Portfolio:** {t['projects']} purchase order(s) · **USD {t['money_on_hold']:,.0f} on hold** · "
+           f"{t['overdue']} release(s) overdue · {t['at_risk']} panel(s) with a problem · {t['actions']} action(s)",
+           "", "| project | on hold | overdue | at risk | most urgent |", "|---|---|---|---|---|"]
+    for r in pf["rows"]:
+        if r["state"] == "ok":
+            top = r["top"]
+            out.append(f"| `{r['name']}` | USD {r['money_on_hold']:,.0f} | {r['overdue']} | {r['at_risk']} | "
+                       + (f"{top['role']}: {top['panel'] or ''} {top['do']}" if top else "nothing to do") + " |")
+        else:
+            out.append(f"| `{r['name']}` | | | | {dict(unread='not read yet', empty='no documents yet').get(r['state'], r.get('error', ''))} |")
+    return "\n".join(out)
+
+
 def picker_data() -> dict:
     """Every project for the in-chat picker, grouped; money on hold only for projects already opened this session."""
+    portfolio = portfolio_data()  # first, so the cards below can show money for every project already read
     out = []
     for name in sorted(_projects(), key=_project_order):
         d = _projects()[name]
-        meta = json.loads((d / "project.json").read_text()) if (d / "project.json").exists() else {}
-        group = ("Demo" if name == "alpha" else "Real-style paperwork" if d.parent == REALDOC_DIR
-                 else "Evaluation sets")
+        meta = json.loads((d / "project.json").read_text(encoding="utf-8")) if (d / "project.json").exists() else {}
         res = _last.get(str(d.resolve()))
-        out.append({"name": name, "group": group, "description": meta.get("description", ""),
+        out.append({"name": d.name, "group": _group(d), "description": meta.get("description", ""),
                     "as_of": meta.get("as_of"), "supplier": meta.get("supplier"),
+                    "documents": len(load_project(d)),
                     "opened": res is not None, "panels": len(res.panels) if res else None,
                     "money_on_hold": sum(a.money_on_hold or 0 for a in actions.build(res)) if res else None})
-    return {"picker": out}
+    return {"picker": out, "my_folder": str(MY_DIR), "portfolio": portfolio}
 
 
 def picker_md(data: dict) -> str:
+    head = portfolio_md(data["portfolio"]) + "\n\n" if data.get("portfolio") else ""
     rows = [f"| `{p['name']}` | {p['group']} | {p['description']} |" for p in data["picker"]]
-    return ("**Panel Tracker projects** (say e.g. *show the dashboard for alpha*):\n\n| project | kind | about |\n"
+    return head + ("**Panel Tracker projects** (say e.g. *show the dashboard for alpha*):\n\n| project | kind | about |\n"
             "|---|---|---|\n" + "\n".join(rows))
 
 
@@ -230,12 +319,50 @@ def dashboard_data(res: AgentResult, todo: list[actions.Action], as_of: str | No
     }
 
 
+DOC_HINT = ("the purchase order, the submittal log, the supplier's order acknowledgement, shipping notices, "
+            "site delivery receipts (phone photos are fine) and invoices: PDF, Excel, CSV, email or photo, any file names")
+
+
+def empty_state(key: str) -> CallToolResult | None:
+    """A project folder with no documents yet: say what to put in it instead of running the agents on nothing."""
+    if load_project(key):
+        return None
+    name = Path(key).name
+    return _reply(f"**{name}** has no documents yet. Put {DOC_HINT} into `{key}`, then ask for the dashboard again.",
+                  {"empty_project": {"name": name, "folder": key, "hint": DOC_HINT}})
+
+
+def _safe_name(name: str) -> str:
+    clean = "".join(ch for ch in name if ch not in '/\\:*?"<>|').strip().lstrip(".")[:60].strip()
+    if not clean:
+        raise ValueError("Give the project a name, e.g. 'Riverside DC'.")
+    return clean
+
+
+def _open_in_finder(path: Path) -> bool:
+    import subprocess
+    import sys
+
+    if os.getenv("PANEL_TRACKER_NO_OPEN"):  # tests and headless runs
+        return False
+    try:
+        if sys.platform == "darwin":
+            subprocess.Popen(["open", str(path)])
+        elif sys.platform == "win32":
+            os.startfile(str(path))  # type: ignore[attr-defined]
+        else:
+            subprocess.Popen(["xdg-open", str(path)])
+        return True
+    except Exception:
+        return False
+
+
 def main() -> None:
     from mcp.server.apps import Apps
     from mcp.server.mcpserver import MCPServer
 
     apps = Apps()
-    apps.add_html_resource(UI_URI, (Path(__file__).parent / "ui" / "dashboard.html").read_text(),
+    apps.add_html_resource(UI_URI, (Path(__file__).parent / "ui" / "dashboard.html").read_text(encoding="utf-8"),
                            title="Panel Tracker dashboard", prefers_border=False)
 
     @apps.tool(resource_uri=UI_URI, name="dashboard", title="Panel Tracker dashboard")
@@ -249,9 +376,11 @@ def main() -> None:
             if not (project_dir or "").strip():
                 data = picker_data()
                 return _reply(picker_md(data), data)
+            key, _ = _resolve(project_dir, as_of)
+            if (empty := empty_state(key)) is not None:
+                return empty
             res, day = _full(project_dir, as_of)
             todo = actions.build(res)
-            key, _ = _resolve(project_dir, as_of)
             save_snapshot(key, snapshot(key, res, todo))
             return _reply(render.actions_md(todo, res.project_id, day), dashboard_data(res, todo, day))
         return _safe(go)
@@ -263,6 +392,8 @@ def main() -> None:
         hold and the number of actions. Shows the refreshed dashboard with the changes on top."""
         def go():
             key, day = _resolve(project_dir, as_of)
+            if (empty := empty_state(key)) is not None:
+                return empty
             before = load_snapshot(key)
             res, day = _full(project_dir, as_of)
             todo = actions.build(res)
@@ -270,6 +401,41 @@ def main() -> None:
             ch = diff(before, snap)
             save_snapshot(key, snap)
             return _reply(changes_md(ch, res.project_id), {**dashboard_data(res, todo, day), "changes": ch})
+        return _safe(go)
+
+    @apps.tool(resource_uri=UI_URI, name="new_project", title="Panel Tracker: new project")
+    def new_project(name: str) -> CallToolResult:
+        """Create a new Panel Tracker project (one purchase order) in the user's projects folder and open it in
+        Finder or File Explorer, so they can drop in their documents. Use when the user wants to check their own documents."""
+        def go():
+            d = MY_DIR / _safe_name(name)
+            d.mkdir(parents=True, exist_ok=True)
+            opened = _open_in_finder(d)
+            return _reply(f"Created project **{d.name}**" + (" and opened its folder" if opened else "") +
+                          f": `{d}`.\n\nPut {DOC_HINT} into it, then say *show the dashboard for {d.name}*.",
+                          {"empty_project": {"name": d.name, "folder": str(d), "hint": DOC_HINT, "created": True}})
+        return _safe(go)
+
+    @apps.tool(resource_uri=UI_URI, name="read_all_projects", title="Panel Tracker: read every project")
+    def read_all_projects() -> CallToolResult:
+        """Read every project the overview marks 'not read yet' (your own projects, the demo and the real-style
+        projects), then show the portfolio overview. Each unread project can take up to a minute on the free tier."""
+        def go():
+            for name, d in _projects().items():
+                if _group(d) != "Evaluation sets" and str(d.resolve()) not in _last and load_project(d):
+                    res, day = _full(str(d), None)
+                    save_snapshot(str(d.resolve()), snapshot(str(d.resolve()), res, actions.build(res)))
+            data = picker_data()
+            return _reply(picker_md(data), data)
+        return _safe(go)
+
+    @apps.tool(resource_uri=UI_URI, name="open_folder", title="Panel Tracker: open project folder", visibility=["app"])
+    def open_folder(project_dir: str) -> CallToolResult:
+        """Open a project's folder in Finder or File Explorer so the user can add documents."""
+        def go():
+            key, _ = _resolve(project_dir, None)
+            ok = _open_in_finder(Path(key))
+            return _reply(f"Opened `{key}`." if ok else f"Open this folder yourself: `{key}`.", {"folder": key, "opened": ok})
         return _safe(go)
 
     @apps.tool(resource_uri=UI_URI, name="source_page", title="Panel Tracker: source page", visibility=["app"])
@@ -316,7 +482,12 @@ def main() -> None:
             "explain for the evidence behind a finding. Each tool's text reply is already formatted Markdown: show "
             "it as is (tables and quotes included) and add at most a short summary; do not restate it as JSON. "
             "Every finding cites file, page and a verbatim quote, carries a confidence score, and names who must "
-            "decide when the agent is not sure. Pass as_of=YYYY-MM-DD to fix 'today' for deadlines."),
+            "decide when the agent is not sure. Pass as_of=YYYY-MM-DD to fix 'today' for deadlines. "
+            "Users may not know any project names or how this works: if they ask about their orders, panels or "
+            "procurement without naming a project, say hello, ask what Panel Tracker can do, or seem unsure, call "
+            "dashboard with no project_dir to show the project picker, and never guess a project. If they want to "
+            "check their own documents, call new_project with a name they give (ask for one if needed); it opens a "
+            "folder for them to drop files into. Explain results in plain language, without status codes."),
     )
 
     @server.completion()
@@ -335,6 +506,15 @@ def main() -> None:
                     "me which project to open. Do not pick one yourself.")
         return (f"Use the panel-tracker dashboard tool for project '{project}'. Then, in two or three sentences, "
                 "say what the team should do first today and how much money is on hold.")
+
+    @server.prompt(title="Panel Tracker: get started")
+    def get_started() -> str:
+        """New to Panel Tracker? See what it does, pick a project, or set up your own documents."""
+        return ("In three short sentences, tell me what Panel Tracker does: it follows each electrical panel on a "
+                "purchase order from design approval to invoice, says who must act today, and backs every answer "
+                "with a quote from my documents. Then call the panel-tracker dashboard tool with no project_dir to "
+                "show the project picker, and tell me I can open the demo project 'alpha' or create a project for "
+                "my own documents.")
 
     @server.prompt(title="Panel Tracker: choose a project")
     def choose_project() -> str:
@@ -358,7 +538,7 @@ def main() -> None:
         def go():
             rows = []
             for name, d in _projects().items():
-                meta = json.loads((d / "project.json").read_text()) if (d / "project.json").exists() else {}
+                meta = json.loads((d / "project.json").read_text(encoding="utf-8")) if (d / "project.json").exists() else {}
                 rows.append({"name": d.name, "as_of": meta.get("as_of"), "description": meta.get("description"),
                              "files": sum(1 for f in d.iterdir() if f.is_file() and f.name not in ("labels.json", "project.json"))})
             md = ["### Projects", "", "| Project | As of | Files | About |", "|---|---|---|---|"]

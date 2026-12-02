@@ -65,7 +65,7 @@ def main() -> None:
         raise SystemExit(f"Setup error: {e}")
     print(summary(res))
     if a.json:
-        with open(a.json, "w") as f:
+        with open(a.json, "w", encoding="utf-8") as f:
             json.dump(res.model_dump(mode="json"), f, indent=2)
 
 

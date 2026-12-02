@@ -110,6 +110,11 @@
   .changes li a { cursor: pointer; text-decoration: underline dotted; }
   .changes .arrow { color: var(--muted); margin: 0 4px; }
   .hdr .row { margin-top: 0; }
+  .pf td { cursor: pointer; } .pf tr:hover td { background: var(--bg2); }
+  .pf .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pf .what { font-size: 12.5px; } .pf .what .role { margin-right: 4px; }
+  .badge { display: inline-block; margin-left: 6px; font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 999px;
+           color: var(--green); background: var(--green-bg); vertical-align: 1px; }
   @media (max-width: 640px) { .steps { grid-auto-flow: row; } }
   @media (max-width: 640px) { .kpis { grid-template-columns: repeat(2, 1fr); } .hide-sm { display: none; } }
 </style>
@@ -244,7 +249,8 @@ function header(d, c) {
     el("div", { class: "hdr" }, el("h1", {}, "Panel Tracker · ", d.project),
       el("div", { class: "row" },
         btn(refreshing ? "Re-reading documents…" : "↻ Refresh", () => refresh(), !refreshing),
-        btn("Switch project", () => ask("Show the panel-tracker project picker (dashboard with no project) and let me choose.")))),
+        btn("Add documents", () => openFolder(d.project)),
+        btn("Switch project", showPicker))),
     el("div", { class: "sub" }, `As of ${d.as_of} · ${c.panels} panels · every finding cites the document it came from`),
     el("div", { class: "kpis" },
       el("div", { class: "kpi" + (d.money_on_hold ? " red" : "") }, el("b", {}, usd(d.money_on_hold)), el("span", {}, "invoices on hold (USD)")),
@@ -390,6 +396,7 @@ function panelView(d, pid) {
 }
 
 function render() {
+  if (!data && emptyProject) return renderEmpty();
   if (!data && projects) return renderPicker();  // a button press while the picker is showing
   const d = data, c = d.counts;
   const root = el("div", {}, header(d, c), changesEl(d.changes), view ? panelView(d, view) : dashboard(d),
@@ -399,38 +406,159 @@ function render() {
   document.getElementById("app").replaceChildren(root);
 }
 
+// ---- calling the server's tools from the dashboard (falls back to a chat message if the host refuses) ----
+let busy = null;  // text shown while a tool call runs
+async function callTool(name, args, fallback, label) {
+  busy = label || "Working…"; paintBusy();
+  try {
+    const r = await request("tools/call", { name, arguments: args });
+    busy = null;
+    const sc = r && (r.structuredContent || r.structured_content);
+    if (sc) { show({ structuredContent: sc }); return sc; }
+  } catch (e) { busy = null; }
+  if (fallback) ask(fallback); else render();
+}
+function paintBusy() {
+  const b = document.getElementById("busy");
+  if (b) b.textContent = busy || "";
+  else if (busy) document.getElementById("app").prepend(el("div", { id: "busy", class: "toast" }, busy));
+}
+const openProject = name => callTool("dashboard", { project_dir: name }, `Show me the panel-tracker dashboard for ${name}.`,
+  `Opening ${name}… (a project's first read takes up to a minute; after that it is instant)`);
+const showPicker = () => callTool("dashboard", {}, "Show the panel-tracker project picker (dashboard with no project).", "Loading projects…");
+const openFolder = name => callTool("open_folder", { project_dir: name }, null, "Opening the folder…").then(sc => {
+  if (sc && sc.folder) { toast = { ok: true, text: sc.opened ? "Folder opened: drop your documents in, then press Refresh."
+                                                        : "Open this folder and drop your documents in: " + sc.folder }; render(); }
+});
+
 // ---- project picker: dashboard called with no project ----
-let projects = null, query = "";
+let projects = null, query = "", myFolder = null;
 const fold = s => String(s || "").toLowerCase().replace(/[\s_-]+/g, "");
+const EXAMPLES = ["What should we do today on alpha?", "Why is P-04's invoice on hold in alpha?", "Which panels are late on alpha, and who must act?"];
+function newProjectCard() {
+  const name = el("input", { class: "search", style: "margin:4px 0;font-size:13px;padding:6px 8px", placeholder: "Project name, e.g. Riverside DC",
+                             "aria-label": "New project name" });
+  const go = () => name.value.trim() && callTool("new_project", { name: name.value.trim() },
+    `Create a new Panel Tracker project called "${name.value.trim()}".`, "Creating the project…");
+  name.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") go(); });
+  return el("div", { class: "proj", style: "cursor:default" },
+    el("b", {}, "＋ New project"),
+    el("span", { class: "sub" }, "Check your own documents: name the project, then drop its PDFs, spreadsheets and photos into the folder that opens."),
+    name, el("div", {}, btn("Create and open folder", go, true)));
+}
 function projectCards() {
   const q = fold(query);
   const hits = projects.filter(p => fold(p.name).includes(q) || fold(p.description).includes(q) || fold(p.group).includes(q));
-  if (!hits.length) return [el("div", { class: "sub", style: "padding:14px 0" }, `No project matches “${query}”.`)];
-  const groups = [...new Set(hits.map(p => p.group))];
-  return groups.map(g => [el("h2", {}, g), el("div", { class: "projects" }, hits.filter(p => p.group === g).map(p =>
-    el("button", { class: "proj", onclick: () => ask(`Show me the panel-tracker dashboard for ${p.name}.`) },
-      el("b", {}, p.name),
-      p.description ? el("span", { class: "sub" }, p.description) : null,
-      el("span", { class: "sub" }, [p.as_of ? `as of ${p.as_of}` : "", p.opened ? `${p.panels} panels · ${usd(p.money_on_hold)} on hold` : ""]
-        .filter(Boolean).join(" · ")))))]);
+  const groups = [...new Set(["My projects", ...hits.map(p => p.group)])];
+  return groups.map(g => {
+    const mine = hits.filter(p => p.group === g);
+    if (g !== "My projects" && !mine.length) return null;
+    return [el("h2", {}, g), el("div", { class: "projects" },
+      g === "My projects" ? newProjectCard() : null,
+      mine.map(p => el("button", { class: "proj", onclick: () => openProject(p.name) },
+        el("b", {}, p.name),
+        p.description ? el("span", { class: "sub" }, p.description) : null,
+        el("span", { class: "sub" }, [p.documents ? `${p.documents} documents` : "no documents yet", p.as_of ? `as of ${p.as_of}` : "",
+          p.opened ? `${p.panels} panels · ${usd(p.money_on_hold)} on hold` : ""].filter(Boolean).join(" · ")))))];
+  }).filter(Boolean);
 }
+// ---- portfolio overview at the top of the picker ----
+let portfolio = null, pfRole = null, pickerFocused = false;
+function dueChip(t) {
+  if (!t) return null;
+  return t.days_left != null && t.days_left < 0 ? el("span", { class: "chip r" }, `${-t.days_left}d overdue`)
+    : t.due === "now" ? el("span", { class: "chip a" }, "today")
+    : t.due ? el("span", { class: "chip n" }, `by ${t.due}`) : null;
+}
+function portfolioEl() {
+  if (!portfolio || !portfolio.rows.length) return null;
+  const T = portfolio.totals;
+  const ok = portfolio.rows.filter(r => r.state === "ok");
+  const roles = [...new Set(ok.flatMap(r => Object.keys(r.by_role || {})))];
+  const mine = r => pfRole ? (r.by_role || {})[pfRole] : null;
+  const rows = pfRole ? ok.filter(mine) : portfolio.rows;
+  const money = pfRole ? ok.reduce((t, r) => t + ((mine(r) || {}).money || 0), 0) : T.money_on_hold;
+  const acts = pfRole ? ok.reduce((t, r) => t + ((mine(r) || {}).count || 0), 0) : T.actions;
+  return [
+    el("h2", {}, `Portfolio · ${T.projects} purchase order${T.projects === 1 ? "" : "s"}`),
+    el("div", { class: "kpis", style: "margin-top:0" },
+      el("div", { class: "kpi" + (money ? " red" : "") }, el("b", {}, usd(money)), el("span", {}, pfRole ? `on hold, waiting on ${pfRole.toLowerCase()}` : "invoices on hold (USD)")),
+      el("div", { class: "kpi" + (T.overdue ? " red" : "") }, el("b", {}, T.overdue), el("span", {}, "releases overdue")),
+      el("div", { class: "kpi amber" }, el("b", {}, acts), el("span", {}, pfRole ? `actions for ${pfRole.toLowerCase()}` : "actions for people")),
+      el("div", { class: "kpi" + (T.at_risk ? " amber" : "") }, el("b", {}, T.at_risk), el("span", {}, "panels with a problem"))),
+    roles.length > 1 ? el("div", { class: "filters", style: "margin-top:10px" },
+      el("button", { class: "chip " + (pfRole ? "n" : "sel"), onclick: () => { pfRole = null; renderPicker(); } }, "Everyone"),
+      roles.map(r => el("button", { class: "chip " + (pfRole === r ? "sel" : "n"), onclick: () => { pfRole = r; renderPicker(); } }, r))) : null,
+    el("div", { style: "overflow-x:auto" }, el("table", { class: "pf" },
+      el("thead", {}, el("tr", {}, el("th", {}, "Project"), el("th", {}, "On hold"), el("th", { class: "hide-sm" }, "Overdue"),
+        el("th", { class: "hide-sm" }, "At risk"), el("th", {}, pfRole ? `Most urgent for ${pfRole.toLowerCase()}` : "Most urgent"))),
+      el("tbody", {}, rows.map(r => {
+        const name = el("td", { class: "pid" }, r.name, r.changed ? el("span", { class: "badge", title: "documents changed since you last looked" }, "new documents") : null);
+        if (r.state !== "ok") return el("tr", { onclick: () => openProject(r.name) }, name,
+          el("td", { colspan: "4", class: "sub" }, r.state === "unread" ? `not read yet · ${r.documents} documents`
+            : r.state === "empty" ? "no documents yet" : r.error || ""));
+        const t = pfRole ? mine(r).top : r.top;
+        return el("tr", { onclick: () => openProject(r.name) }, name,
+          el("td", { class: "num" + (r.money_on_hold ? " money" : " sub") }, usd(pfRole ? mine(r).money : r.money_on_hold)),
+          el("td", { class: "num hide-sm" + (r.overdue ? " late" : " sub") }, r.overdue),
+          el("td", { class: "num hide-sm" }, r.at_risk),
+          el("td", { class: "what" }, t ? [el("span", { class: "role" }, t.role), el("b", {}, (t.panel || "") + " "), dueChip(t),
+            el("div", {}, t.do)] : el("span", { class: "sub" }, "nothing to do")));
+      })))),
+    T.unread ? el("div", { class: "row" }, btn(`Read the ${T.unread} unread project${T.unread === 1 ? "" : "s"}`,
+      () => callTool("read_all_projects", {}, "Read every Panel Tracker project and show the portfolio.",
+        "Reading projects… up to a minute each on the free tier"), true)) : null,
+  ];
+}
+
 function renderPicker() {
   const list = el("div", { id: "plist" }, projectCards());
   const box = el("input", { class: "search", type: "search", placeholder: "Search projects: name, supplier, what it shows…",
                             "aria-label": "Search projects", value: query });
   box.addEventListener("input", () => { query = box.value; document.getElementById("plist").replaceChildren(...projectCards().flat()); });
-  box.addEventListener("keydown", e => { if (e.key === "Enter") document.querySelector("#plist .proj")?.click(); });
+  box.addEventListener("keydown", e => { if (e.key === "Enter") document.querySelector("#plist button.proj")?.click(); });
   document.getElementById("app").replaceChildren(el("div", {},
-    el("h1", {}, "Panel Tracker · choose a project"),
-    el("div", { class: "sub" }, `${projects.length} projects · type to search, Enter or click to open`),
-    box, toastEl(), list));
-  box.focus();
+    el("h1", {}, "Panel Tracker"),
+    el("div", { class: "sub" }, "Follows every electrical panel on a purchase order from design approval to invoice, says who must act today, and backs each answer with a quote from your documents."),
+    toastEl(), portfolioEl(),
+    el("h2", {}, "Open a project"), box, list,
+    el("h2", {}, "Or just ask"),
+    el("div", { class: "row" }, EXAMPLES.map(q => btn(q, () => ask(q)))),
+    myFolder ? el("div", { class: "foot" }, "Your projects live in " + myFolder) : null));
+  if (!pickerFocused && !(portfolio && portfolio.rows.length)) { box.focus(); pickerFocused = true; }  // don't jump past the overview
+}
+
+// ---- a project with no documents yet ----
+let emptyProject = null;
+function renderEmpty() {
+  const e = emptyProject;
+  document.getElementById("app").replaceChildren(el("div", {},
+    el("div", { class: "hdr" }, el("h1", {}, "Panel Tracker · ", e.name), btn("All projects", showPicker)),
+    el("div", { class: "changes none", style: "margin-top:14px" },
+      el("h3", {}, e.created ? "Project created. Now add its documents" : "This project has no documents yet"),
+      el("div", {}, "Drop in " + e.hint + "."),
+      el("div", { class: "sub", style: "margin-top:6px" }, "Folder: " + e.folder),
+      el("div", { class: "row", style: "margin-top:10px" },
+        btn("Open folder", () => openFolder(e.name)),
+        btn("↻ Check again", () => openProject(e.name), true))),
+    toastEl()));
+}
+
+// ---- first-time setup: no API key yet ----
+function renderSetup(x) {
+  document.getElementById("app").replaceChildren(el("div", {},
+    el("h1", {}, "Panel Tracker · one step left"),
+    el("div", { class: "ask", style: "margin-top:14px" }, x.text),
+    el("div", { class: "row" }, el("a", { href: x.link, target: "_blank", rel: "noopener", class: "btn primary", style: "text-decoration:none" }, "Get a free key"))));
 }
 
 function show(result) {
   const sc = result && result.structuredContent;
   if (sc && sc.error) { document.getElementById("app").replaceChildren(el("div", { class: "empty" }, sc.error)); return; }
-  if (sc && sc.picker) { projects = sc.picker; data = null; renderPicker(); return; }
+  if (sc && sc.setup_needed) { renderSetup(sc.setup_needed); return; }
+  if (sc && sc.picker) { projects = sc.picker; myFolder = sc.my_folder; portfolio = sc.portfolio || null; data = null; emptyProject = null; toast = null; renderPicker(); return; }
+  if (sc && sc.empty_project) { emptyProject = sc.empty_project; data = null; renderEmpty(); return; }
+  emptyProject = null;
   if (!sc || !sc.panels) return;
   data = sc;
   view = sc.focus || null;  // panel_status opens straight on its panel
