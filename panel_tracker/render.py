@@ -5,6 +5,8 @@ Pure formatting of data the agents already produced: no model calls.
 
 from __future__ import annotations
 
+from collections import Counter
+
 from .actions import Action
 from .schema import AgentResult, Finding, PanelState
 
@@ -49,6 +51,40 @@ def actions_md(todo: list[Action], project: str, as_of: str | None) -> str:
         out.append(f"| {a.rank} | {ROLE.get(a.role, 'Review')} | {a.panel_id or '–'} | {when} | {_cell(do)} | "
                    f"{_money(a.money_on_hold)} |")
     out.append("\nEvery action is backed by cited quotes; ask to *explain* any of them to see the evidence.")
+    return "\n".join(out)
+
+
+def weekly_report(res: AgentResult, todo: list[Action], as_of: str) -> str:
+    """One purchase order's week as plain text, ready to paste into an email. Only verified quotes are used."""
+    held = sum(a.money_on_hold or 0 for a in todo)
+    overdue = sum(1 for a in todo if a.days_left is not None and a.days_left < 0)
+    out = [f"Weekly status: {res.project_id}, as of {as_of}", "",
+           f"{len(res.panels)} panels. {_money(held) or 'USD 0'} of invoices on hold. {overdue} release(s) overdue. "
+           f"{len(todo)} open action(s).", "", "WHERE THE PANELS STAND"]
+    for name, stage in (("Release", "release"), ("Supplier", "commitment"), ("Spec", "compliance"),
+                        ("Room ready", "readiness"), ("Site receipt", "receipt"), ("Invoices", "billing")):
+        states = [s for p in res.panels.values() if (s := getattr(p, stage))]
+        n = Counter(s.detail.get("decision", s.status) if stage == "billing" else s.status for s in states)
+        if n:
+            out.append(f"- {name}: " + ", ".join(f"{k} {w.replace('_', ' ').lower()}" for w, k in n.most_common()))
+    week = [a for a in todo if a.due == "now" or (a.days_left is not None and a.days_left <= 7)]
+    out += ["", "NEEDS ACTION THIS WEEK"] + ([] if week else ["Nothing is due this week."])
+    for i, a in enumerate(week, 1):
+        when = (f"{-a.days_left} day(s) overdue" if a.days_left is not None and a.days_left < 0 else
+                "now" if a.due == "now" else f"by {a.due}")
+        out.append(f"{i}. {a.panel_id or 'Whole order'} ({ROLE.get(a.role, 'Review')}, {when}): {a.do}")
+        good = [c for c in a.citations if c.verified]
+        # the first quote shows the fact, the last one the rule or date it is measured against
+        for c in good[:1] + good[1:][-1:]:
+            photo = ", read from a photo or scan" if c.locator and "transcribed" in c.locator else ""
+            out.append(f'   "{" ".join(c.quote.split())}" ({c.file}' + (f", p. {c.page}" if c.page else "") + f"{photo})")
+        if not good:
+            out.append("   No verified quote: check the documents before acting.")
+    later = Counter(ROLE.get(a.role, "Review") for a in todo if a not in week)
+    if later:
+        out += ["", "ALSO OPEN (later, or no date): " + ", ".join(f"{r} {n}" for r, n in later.most_common())]
+    if res.unresolved:
+        out += ["", "COULD NOT VERIFY (no guess made)"] + [f"- {u}" for u in res.unresolved]
     return "\n".join(out)
 
 

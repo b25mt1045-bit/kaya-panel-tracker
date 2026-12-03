@@ -69,6 +69,7 @@ uv run panel-tracker
 |---|---|
 | `dashboard(project_dir, as_of?)` | Interactive view inside Claude Desktop (MCP Apps): money on hold, ranked actions, every panel's stage chips; click anything for its cited evidence. Falls back to the Markdown action list elsewhere |
 | `action_list(project_dir, as_of?)` | Ranked to-do list with owners, due dates, money on hold, and citations |
+| `weekly_report(project_dir, as_of?)` | Short status report for the project manager or owner: where the panels stand and what needs action this week, each item with its verified quotes. Plain text, ready to paste; also the **Weekly report** button on the dashboard |
 | `run_all(project_dir, as_of?)` | All four specialists in order; full per-panel state |
 | `approval_release`, `supplier_commitment`, `site_receiving`, `invoice_reconciliation` | One specialist; each takes optional `upstream` (another specialist's result) and `as_of` |
 | `panel_status(project_dir, panel_id)` | One panel, any ID spelling (`P-04`, `P04`, `Panel 4`) |
@@ -90,7 +91,7 @@ Every finding is structured JSON with sources, a confidence score, and a named p
 {
   "id": "invoice:INV-1001:P-04",
   "status": "BILLED_BEFORE_ALLOWED",
-  "reason": "P-04: the PO allows billing only after a signed site receipt, and P-04 is SHIPPED_NOT_RECEIVED.",
+  "reason": "P-04: the PO allows billing only after a signed site receipt, and P-04 is shipped not received.",
   "citations": [
     {"file": "purchase_order.pdf", "page": 2, "quote": "Supplier may invoice each panel only upon signed receipt of that panel at site.", "verified": true},
     {"file": "advance_shipping_notice.pdf", "page": 1, "quote": "P-04 | SN-007004 | 2026-12-05", "verified": true}

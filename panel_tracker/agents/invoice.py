@@ -110,7 +110,7 @@ def analyze(project_dir: str, upstream: AgentResult | None = None, as_of: str | 
             flags.append(BS.BILLED_BEFORE_ALLOWED)
             cits += [clause_cite] + (st.receipt.citations if st.receipt else [])
             need = {"on_receipt": "a signed site receipt", "on_shipment": "shipment", "on_release": "release"}[cond]
-            reasons.append(f"the PO allows billing only after {need}, and {pid} is {receipt or 'unknown'}")
+            reasons.append(f"the PO allows billing only after {need}, and {pid} is {(receipt or 'unknown').replace('_', ' ').lower()}")
             if cond == "on_receipt":
                 role, question = "site_receiver", f"Please verify whether {pid} has been delivered before this charge is approved."
         elif allowed is None:

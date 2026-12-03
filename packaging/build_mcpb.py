@@ -52,6 +52,7 @@ TOOLS = [
     ("dashboard", "Interactive view of a project: money on hold, today's actions, every panel's status, cited evidence. No project: a searchable project picker."),
     ("action_list", "Ranked to-do list: who must do what, by when, and how much money is on hold."),
     ("what_changed", "Re-read a project's folder and say what changed since it was last viewed."),
+    ("weekly_report", "A short, quoted status report for the project manager or owner, ready to paste or send."),
     ("new_project", "Create a project folder for your own documents and open it in Finder."),
     ("panel_status", "Everything known about one panel, as a stage timeline with evidence."),
     ("explain", "The full evidence behind one finding: quotes with file and page, confidence."),

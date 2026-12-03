@@ -109,6 +109,8 @@
   .changes ul { margin: 0; padding-left: 18px; } .changes li { margin: 2px 0; }
   .changes li a { cursor: pointer; text-decoration: underline dotted; }
   .changes .arrow { color: var(--muted); margin: 0 4px; }
+  .report { width: 100%; box-sizing: border-box; font: 12px/1.5 var(--mono); color: var(--fg); background: var(--bg);
+            border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin-top: 8px; resize: vertical; }
   .hdr .row { margin-top: 0; }
   .pf td { cursor: pointer; } .pf tr:hover td { background: var(--bg2); }
   .pf .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -249,6 +251,7 @@ function header(d, c) {
     el("div", { class: "hdr" }, el("h1", {}, "Panel Tracker · ", d.project),
       el("div", { class: "row" },
         btn(refreshing ? "Re-reading documents…" : "↻ Refresh", () => refresh(), !refreshing),
+        btn("Weekly report", () => { reportOpen = !reportOpen; render(); }),
         btn("Add documents", () => openFolder(d.project)),
         btn("Switch project", showPicker))),
     el("div", { class: "sub" }, `As of ${d.as_of} · ${c.panels} panels · every finding cites the document it came from`),
@@ -292,6 +295,22 @@ function changesEl(ch) {
   return items.length
     ? el("div", { class: "changes" }, el("h3", {}, `What changed since ${since}`), el("ul", {}, items))
     : el("div", { class: "changes none" }, `Nothing changed since ${since}.`);
+}
+
+// ---- weekly report: text the server already wrote from the same findings ----
+let reportOpen = false;
+function reportEl(d) {
+  if (!reportOpen) return null;
+  const box = el("textarea", { class: "report", readonly: "", rows: "20", "aria-label": "Weekly report" }, d.report);
+  const copied = el("span", { class: "sub", role: "status" });
+  const copy = async () => {
+    box.select();
+    let ok = document.execCommand("copy");  // works in chat hosts that block the clipboard API
+    if (!ok) try { await navigator.clipboard.writeText(d.report); ok = true; } catch (e) { /* text stays selected */ }
+    copied.textContent = ok ? "Copied." : "Text selected: press Ctrl+C or Cmd+C.";
+  };
+  return el("div", { class: "changes none" }, el("h3", {}, "Weekly report"),
+    el("div", { class: "row" }, btn("Copy", copy, true), copied), box);
 }
 
 function toastEl() {
@@ -399,7 +418,7 @@ function render() {
   if (!data && emptyProject) return renderEmpty();
   if (!data && projects) return renderPicker();  // a button press while the picker is showing
   const d = data, c = d.counts;
-  const root = el("div", {}, header(d, c), changesEl(d.changes), view ? panelView(d, view) : dashboard(d),
+  const root = el("div", {}, header(d, c), reportEl(d), changesEl(d.changes), view ? panelView(d, view) : dashboard(d),
     d.unresolved.length ? el("div", { class: "foot" }, "Not verified, so not guessed: " + d.unresolved.join(" · ")) : null,
     el("div", { class: "foot" }, `Models: ${d.run.models.join(", ") || "cached results"} · ` +
       `${d.run.calls} model call(s) · $${(d.run.cost_usd || 0).toFixed(4)}`));
@@ -560,7 +579,7 @@ function show(result) {
   if (sc && sc.empty_project) { emptyProject = sc.empty_project; data = null; renderEmpty(); return; }
   emptyProject = null;
   if (!sc || !sc.panels) return;
-  data = sc;
+  data = sc; reportOpen = false;
   view = sc.focus || null;  // panel_status opens straight on its panel
   const moved = sc.changes && sc.changes.moved && sc.changes.moved[0];  // after a refresh, open what changed
   selected = view ? findingsFor(view) : moved ? findingsFor(moved.panel, moved.stage)

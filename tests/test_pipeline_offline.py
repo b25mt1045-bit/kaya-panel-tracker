@@ -241,6 +241,24 @@ def test_markdown_and_dashboard_views():
     json.dumps(d)  # the UI payload must serialise
 
 
+def test_weekly_report_is_short_and_quotes_only_verified_evidence():
+    from panel_tracker import actions, render
+
+    labels = json.loads((PROJECTS / "alpha" / "labels.json").read_text())
+    res = pipeline.run(str(PROJECTS / "alpha"), labels["as_of"])
+    todo = actions.build(res)
+    text = render.weekly_report(res, todo, labels["as_of"])
+    assert "USD 26,500 of invoices on hold" in text and "4 release(s) overdue" in text
+    assert '"Supplier may invoice each panel only upon signed receipt of that panel at site." (purchase_order.pdf, p. 2)' in text
+    assert "P-10 (Buyer, by 2026-12-31)" in text and "P-11 (" not in text  # due in 1 day is in, 43 days is only counted
+    for a in todo:
+        for c in a.citations:
+            c.verified = False
+    text = render.weekly_report(res, todo, labels["as_of"])
+    assert "signed receipt of that panel" not in text and "No verified quote" in text
+    assert "Nothing is due this week." in render.weekly_report(res, [], labels["as_of"])
+
+
 def test_server_tools_by_project_name(monkeypatch):
     """Call every server tool the way a chat would: project by name, no path, no date."""
     import asyncio
@@ -257,6 +275,7 @@ def test_server_tools_by_project_name(monkeypatch):
                        ("action_list", {"project_dir": "Alpha"}), ("run_all", {"project_dir": "alpha"}),
                        ("panel_status", {"project_dir": "alpha", "panel_id": "panel 4"}),
                        ("explain", {"project_dir": "alpha", "finding_id": "P-04"}),
+                       ("weekly_report", {"project_dir": "alpha"}),
                        ("invoice_reconciliation", {"project_dir": "alpha"})]:
         r = call(name, args)
         assert not r.is_error, (name, r.content[0].text)

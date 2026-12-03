@@ -315,6 +315,7 @@ def dashboard_data(res: AgentResult, todo: list[actions.Action], as_of: str | No
                             "ask": f.question_for_human, "check": f.check,
                             "citations": [cite(c) for c in f.citations]} for f in res.findings},
         "unresolved": res.unresolved,
+        "report": render.weekly_report(res, todo, as_of or str(as_of_date(None))),
         "run": {"models": res.run_stats.models, "calls": res.run_stats.model_calls, "cost_usd": res.run_stats.cost_usd},
     }
 
@@ -479,7 +480,8 @@ def main() -> None:
             "(a folder path also works). The as_of date defaults to the date the project is set on. "
             "For an overview or 'what should we do today', call dashboard (interactive) or action_list. Use run_all "
             "for every panel's status, the four specialist tools for one step, panel_status for one panel and "
-            "explain for the evidence behind a finding. Each tool's text reply is already formatted Markdown: show "
+            "explain for the evidence behind a finding, and weekly_report for a status report to send to a project manager "
+            "or owner. Each tool's text reply is already formatted Markdown: show "
             "it as is (tables and quotes included) and add at most a short summary; do not restate it as JSON. "
             "Every finding cites file, page and a verbatim quote, carries a confidence score, and names who must "
             "decide when the agent is not sure. Pass as_of=YYYY-MM-DD to fix 'today' for deadlines. "
@@ -588,6 +590,19 @@ def main() -> None:
             return _reply(render.actions_md(todo, res.project_id, day),
                           {"actions": [a.model_dump(mode="json") for a in todo],
                            "money_on_hold": sum(a.money_on_hold or 0 for a in todo)})
+        return _safe(go)
+
+    @server.tool()
+    def weekly_report(project_dir: str, as_of: str | None = None) -> CallToolResult:
+        """Short weekly status report for one purchase order, for the project manager or owner: where the panels
+        stand, and what needs action this week with its quotes. Plain text, ready to paste or send."""
+        def go():
+            key, _ = _resolve(project_dir, as_of)
+            if (empty := empty_state(key)) is not None:
+                return empty
+            res, day = _full(project_dir, as_of)
+            text = render.weekly_report(res, actions.build(res), day or str(as_of_date(None)))
+            return _reply(text, {"report": text})
         return _safe(go)
 
     @server.tool()
