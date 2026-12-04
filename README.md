@@ -151,7 +151,8 @@ The harness compares every agent answer with each project's ground truth and rep
 
 | Run | Checks correct | Citations verified | Confident wrong |
 |---|---|---|---|
-| Holdout, 6 projects, live Gemini (re-run 2026-12-02, with 16 new site-readiness checks) | 402 / 402 | 570 / 570 | 0 |
+| Holdout, 6 projects, live Gemini (2026-12-01, before site readiness) | 386 / 386 | 545 / 545 | 0 |
+| Same holdout, re-run 2026-12-02 with 16 new site-readiness checks | 402 / 402 | 570 / 570 | 0 |
 | Alpha (demo project), live Gemini | 88 / 88 | 97 / 97 | 0 |
 | Dev, 6 projects, rules only (model stubbed) | 423 / 423 | 555 / 555 | 0 |
 
