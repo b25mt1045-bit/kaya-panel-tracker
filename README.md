@@ -122,6 +122,8 @@ In the dashboard the same finding opens with its quotes. **View source** shows t
 | **Every PO at once.** Money on hold, overdue releases and each project's most urgent action, sorted worst first, with a filter for each role. | **New paperwork, one refresh.** Drop a signed receipt into the folder and press Refresh: the dashboard says exactly what moved and frees the USD 26,500. |
 | ![One panel's journey: release, supplier, spec, site receipt and billing, each with its status and the fact behind it](docs/img/panel_timeline.png) | ![A phone photo of a site delivery receipt shown as evidence, with the reading capped at confidence 0.80 and the site receiver asked to confirm the signature](docs/img/photo_receipt_source.png) |
 | **One panel, five steps.** Approval, supplier promise, spec check, site receipt and billing, each clickable for its evidence. | **Photos count, carefully.** A phone photo of a receipt is read with vision, shown as the source, and capped at 0.80 confidence so a person confirms it. |
+| ![Site readiness for P-05: the panel would arrive on 2027-04-24 but its room E-102 is ready only on 2027-05-14, so the buyer is asked to have the supplier hold it, with both dates quoted](docs/img/site_readiness.png) | ![The one-click weekly report for alpha: where every panel stands and what needs action this week, each item with its verified quotes, and a Copy button](docs/img/weekly_report.png) |
+| **Room not ready? Hold the shipment.** P-05 would arrive 20 days before its electrical room is ready, so the buyer is asked to have the supplier hold it. | **Weekly report, one click.** A short status report for the owner, each item backed by its quotes, ready to copy and send. |
 
 ## How it earns trust
 
