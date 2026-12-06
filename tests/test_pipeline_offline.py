@@ -259,6 +259,25 @@ def test_weekly_report_is_short_and_quotes_only_verified_evidence():
     assert "Nothing is due this week." in render.weekly_report(res, [], labels["as_of"])
 
 
+def test_explain_sees_a_receipt_added_after_the_last_run(monkeypatch, tmp_path):
+    """Claude Desktop may run two server processes: a refresh in one must not leave explain stale in the other."""
+    import asyncio
+    import shutil
+
+    from mcp.server.mcpserver import MCPServer
+    from panel_tracker import server
+
+    shutil.copytree(PROJECTS / "alpha", tmp_path / "alpha", ignore=shutil.ignore_patterns("delivery_receipt_P-04.pdf"))
+    monkeypatch.setattr(server, "PROJECTS_DIR", tmp_path)
+    box = {}
+    monkeypatch.setattr(MCPServer, "run", lambda self, *a, **k: box.setdefault("s", self))
+    server.main()
+    explain = lambda: asyncio.run(box["s"].call_tool("explain", {"project_dir": "alpha", "finding_id": "P-04"})).content[0].text
+    assert "delivery_receipt_P-04.pdf" not in explain()
+    shutil.copy(PROJECTS.parent / "demo" / "delivery_receipt_P-04.pdf", tmp_path / "alpha")
+    assert "delivery_receipt_P-04.pdf" in explain()  # no refresh in this process, yet the new receipt is used
+
+
 def test_server_tools_by_project_name(monkeypatch):
     """Call every server tool the way a chat would: project by name, no path, no date."""
     import asyncio

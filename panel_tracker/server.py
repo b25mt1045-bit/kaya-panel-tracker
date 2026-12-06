@@ -21,12 +21,29 @@ from . import actions, llm, pipeline, render, sources
 from .agents import approval, commitment, invoice, receiving
 from .agents.common import as_of_date, resolve
 from .ids import panel_key
-from .docs import load_project
+from .docs import SUPPORTED, load_project
 from .runlog import LOG_DIR, log_run
 from .schema import AgentResult
 
 UI_URI = "ui://panel-tracker/dashboard.html"
 _last: dict[str, AgentResult] = {}
+_stamps: dict[str, tuple] = {}  # what _last[key] was computed from: the date and every file's size and time
+
+
+def _stamp(key: str, day: str | None) -> tuple:
+    root = Path(key)
+    return day, tuple(sorted((str(p.relative_to(root)), p.stat().st_size, p.stat().st_mtime_ns) for p in root.rglob("*")
+                             if p.is_file() and p.suffix.lower() in SUPPORTED and p.name != "labels.json"))
+
+
+def _fresh(key: str, day: str | None) -> AgentResult | None:
+    """The remembered result, only if no file was added, removed or changed since and the date is the same.
+    Claude Desktop may run two server processes, so a refresh in one must not leave the other answering stale."""
+    return _last[key] if key in _last and _stamps.get(key) == _stamp(key, day) else None
+
+
+def _remember(key: str, day: str | None, res: AgentResult) -> None:
+    _last[key], _stamps[key] = res, _stamp(key, day)
 
 
 PROJECTS_DIR = Path(os.getenv("PANEL_TRACKER_PROJECTS_DIR", Path(__file__).resolve().parents[1] / "data" / "projects"))
@@ -136,7 +153,7 @@ def _specialist(agent, project_dir, upstream, as_of) -> CallToolResult:
 def _full(project_dir: str, as_of: str | None) -> tuple[AgentResult, str | None]:
     key, as_of = _resolve(project_dir, as_of)
     res = pipeline.run(key, as_of)
-    _last[key] = res
+    _remember(key, as_of, res)
     log_run(res, "run_all", {"project_dir": project_dir, "as_of": as_of})
     return res, as_of
 
@@ -218,11 +235,11 @@ def portfolio_row(d: Path) -> dict:
         return row | {"state": "empty"}
     try:
         _, day = _resolve(key, None)
-        res = _last.get(key)
+        res = _fresh(key, day)
         if res is None:
             with llm.cache_only():
                 res = pipeline.run(key, day)
-            _last[key] = res
+            _remember(key, day, res)
     except llm.CacheMiss:
         return row | {"state": "unread", "documents": len(files)}
     except Exception as e:
@@ -460,7 +477,7 @@ def main() -> None:
         timeline (approval, supplier, spec, site receipt, billing) with its cited findings. Interactive in Claude."""
         def go():
             key, day = _resolve(project_dir, as_of)
-            res = _last.get(key) or _full(key, day)[0]
+            res = _fresh(key, day) or _full(key, day)[0]
             pid, _ = resolve(panel_id, list(res.panels))
             if pid is None:
                 raise ValueError(f"Panel {panel_id!r} is not on the purchase order. Known: {', '.join(res.panels)}")
@@ -478,7 +495,8 @@ def main() -> None:
             "panel ID (e.g. P-04) or asks about panels, submittals, releases, receipts or invoices, use these tools. "
             "Projects are named (e.g. 'alpha'); call list_projects to see them, and pass the name as project_dir "
             "(a folder path also works). The as_of date defaults to the date the project is set on. "
-            "For an overview or 'what should we do today', call dashboard (interactive) or action_list. Use run_all "
+            "For an overview, 'what to do today' or 'what should we do today', always call dashboard: it is the "
+            "interactive view. Use action_list only when the user asks for a plain-text list. Use run_all "
             "for every panel's status, the four specialist tools for one step, panel_status for one panel and "
             "explain for the evidence behind a finding, and weekly_report for a status report to send to a project manager "
             "or owner. Each tool's text reply is already formatted Markdown: show "
@@ -486,7 +504,7 @@ def main() -> None:
             "Every finding cites file, page and a verbatim quote, carries a confidence score, and names who must "
             "decide when the agent is not sure. Pass as_of=YYYY-MM-DD to fix 'today' for deadlines. "
             "Users may not know any project names or how this works: if they ask about their orders, panels or "
-            "procurement without naming a project, say hello, ask what Panel Tracker can do, or seem unsure, call "
+            "procurement or what to do today without naming a project, say hello, ask what Panel Tracker can do, or seem unsure, call "
             "dashboard with no project_dir to show the project picker, and never guess a project. If they want to "
             "check their own documents, call new_project with a name they give (ask for one if needed); it opens a "
             "folder for them to drop files into. Explain results in plain language, without status codes."),
@@ -582,8 +600,9 @@ def main() -> None:
 
     @server.tool()
     def action_list(project_dir: str, as_of: str | None = None) -> CallToolResult:
-        """Prioritised to-do list: who must do what, by when, and how much money is on hold. Overdue releases
-        first, then money on hold, then upcoming deadlines. Each action cites its evidence."""
+        """Plain-text to-do list: who must do what, by when, and how much money is on hold. Overdue releases
+        first, then money on hold, then upcoming deadlines. Each action cites its evidence. For 'what to do today'
+        call dashboard instead; use this only when the user asks for text."""
         def go():
             res, day = _full(project_dir, as_of)
             todo = actions.build(res)
@@ -611,7 +630,7 @@ def main() -> None:
         `finding_id` can also be a panel ID, to explain every finding on that panel."""
         def go():
             key, day = _resolve(project_dir, as_of)
-            res = _last.get(key) or _full(key, day)[0]
+            res = _fresh(key, day) or _full(key, day)[0]
             fs = [f for f in res.findings if f.id == finding_id]
             if not fs:  # convenience: a panel ID explains all its findings
                 pid, _ = resolve(finding_id, list(res.panels))
