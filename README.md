@@ -243,4 +243,6 @@ docs/                   build plan, strategy, demo script
 
 ## Team
 
-_Names and affiliations: to be added before submission._
+- Tanay Bhatt, 2nd-year student, IIT Jodhpur
+- Sonakshi Goyal, 2nd-year student, IIT Jodhpur
+- Ishaan Parikh, 2nd-year student, IIT Jodhpur
