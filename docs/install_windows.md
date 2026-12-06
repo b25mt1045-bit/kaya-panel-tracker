@@ -25,7 +25,7 @@ About 10 minutes. Pick **one** way: **A** (recommended, no terminal after step 1
    - **Your projects folder:** keep the default (`Documents\Panel Tracker`) or pick any folder.
 4. In **Settings → Extensions**, check that **Panel Tracker** is switched **on**.
 5. **Wait about 1–2 minutes the first time.** Claude Desktop downloads Python and Panel Tracker's packages in the background. If it says *failed* in that first minute, fully quit and reopen Claude Desktop (step 1) once.
-6. Start a **new chat** and type: **`Show me Panel Tracker`**. You should see the project list with three demo orders. Click **alpha**.
+6. Start a **new chat** and type: **`Show me Panel Tracker`**. You should see the project list. Click **alpha**. The extension comes with 15 sample projects (the demo *alpha*, 12 test projects and 2 hand-written real-style ones) and the answers already worked out for them, so they open instantly without using your key; your own projects are kept separately in the projects folder.
 
 To check your own documents: in the project list click **＋ New project**, give it a name, and drop the PDFs, spreadsheets and photos into the folder that opens in File Explorer. Then press **Check again**. With a valid key, a new project takes about a minute the first time.
 
