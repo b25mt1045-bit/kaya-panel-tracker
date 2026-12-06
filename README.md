@@ -25,8 +25,11 @@ Each specialist works on its own (Amber can call just the one a step needs), and
 
 ### One click, in Claude Desktop (no terminal)
 
-1. Download `panel-tracker.mcpb` from the latest release (or build it: `uv run python packaging/build_mcpb.py`, which writes `dist/panel-tracker.mcpb`).
-2. Double-click it. Claude Desktop asks for a free [Gemini API key](https://aistudio.google.com/apikey) and where to keep your projects (default `Documents/Panel Tracker`), then installs everything itself.
+On a **Mac**:
+
+0. Install [uv](https://docs.astral.sh/uv/) once, which sets up Python for Panel Tracker: in Terminal, run `curl -LsSf https://astral.sh/uv/install.sh | sh`, then fully quit Claude Desktop (Cmd+Q) and reopen it.
+1. Download `panel-tracker.mcpb` from the [latest release](https://github.com/b25mt1045-bit/kaya-panel-tracker/releases/latest) (or build it: `uv run python packaging/build_mcpb.py`, which writes `dist/panel-tracker.mcpb`).
+2. Double-click it (or **Settings → Extensions → Advanced settings → Install Extension…**). Claude Desktop asks for a free [Gemini API key](https://aistudio.google.com/apikey) and where to keep your projects (default `Documents/Panel Tracker`), then installs the rest itself (1–2 minutes the first time).
 3. In a new chat, type **"Show me Panel Tracker"**. Open the demo project *alpha* (it opens instantly, even before your key is active), or click **＋ New project**, drop one purchase order's PDFs, spreadsheets and photos into the folder that opens, and press **Check again**. The installer comes with 15 sample projects (the demo *alpha*, 12 test projects and 2 hand-written real-style ones) and the answers already worked out for them, so they open instantly without using your key; your own projects are kept separately.
 
 On **Windows**, follow [docs/install_windows.md](docs/install_windows.md) (install uv first; includes a from-source fallback and troubleshooting).
